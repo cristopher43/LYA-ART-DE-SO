@@ -1,0 +1,694 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  CategoriaCatalogo,
+  Clienta,
+  EstadoPago,
+  FinalidadConsentimiento,
+  IdEspecialidad,
+  Servicio,
+} from '../modelos';
+import { TiendaAli } from '../tienda';
+import {
+  clasePago,
+  claseRegalo,
+  claseReserva,
+  etiquetaMetodo,
+  etiquetaPago,
+  etiquetaRegalo,
+  etiquetaReserva,
+} from '../core/estados';
+import {
+  DIAS_SEMANA,
+  fechaLocalIso,
+  formatearClp,
+  formatearFechaHora,
+  nombreDia,
+} from '../core/formato';
+
+type PestanaAdmin =
+  | 'resumen'
+  | 'reservas'
+  | 'pagos'
+  | 'atenciones'
+  | 'clientas'
+  | 'agenda'
+  | 'tarjetas'
+  | 'regalos'
+  | 'contenidos'
+  | 'configuracion'
+  | 'auditoria';
+
+@Component({
+  selector: 'app-panel-admin',
+  imports: [FormsModule],
+  templateUrl: './panel-admin.html',
+  styleUrl: './panel-admin.css',
+})
+export class PanelAdmin {
+  readonly tienda = inject(TiendaAli);
+
+  readonly formatearClp = formatearClp;
+  readonly formatearFechaHora = formatearFechaHora;
+  readonly nombreDia = nombreDia;
+  readonly etiquetaReserva = etiquetaReserva;
+  readonly claseReserva = claseReserva;
+  readonly etiquetaPago = etiquetaPago;
+  readonly clasePago = clasePago;
+  readonly etiquetaRegalo = etiquetaRegalo;
+  readonly claseRegalo = claseRegalo;
+  readonly etiquetaMetodo = etiquetaMetodo;
+  readonly diasSemana = DIAS_SEMANA;
+  readonly finalidadesAdmin: { id: FinalidadConsentimiento; titulo: string }[] = [
+    { id: 'tratamiento_datos', titulo: 'Datos personales' },
+    { id: 'testimonio', titulo: 'Testimonio' },
+    { id: 'galeria', titulo: 'Galería' },
+    { id: 'comunicaciones', titulo: 'Comunicaciones' },
+  ];
+
+  claveAcceso = '';
+  readonly errorIngreso = signal('');
+  readonly pestanaActiva = signal<PestanaAdmin>('resumen');
+  readonly mensajeEstado = signal('');
+  readonly estadoExito = signal(true);
+
+  busquedaClienta = '';
+  readonly idClientaSeleccionada = signal<string | null>(this.tienda.clientas()[0]?.id ?? null);
+  idServicioAtencion = this.tienda.servicios()[0]?.id ?? '';
+  idPagoAtencion = this.idClientaSeleccionada()
+    ? this.tienda.pagosValidadosDeClienta(this.idClientaSeleccionada()!)[0]?.id ?? ''
+    : '';
+  fechaAtencion = fechaLocalIso();
+  notasAtencion = '';
+
+  readonly idTarjetaCorrigiendo = signal<string | null>(null);
+  motivoCorreccion = '';
+
+  nombreNuevaClienta = '';
+  telefonoNuevaClienta = '';
+  correoNuevaClienta = '';
+
+  readonly servicioEditando = signal<Servicio | null>(null);
+  categoriaNuevaTexto = '';
+  precioInput = '';
+  precioAproximado = false;
+  duracionMinutosInput: number | null = 60;
+
+  // Reservas
+  motivoCancelacion = '';
+  // Pagos
+  readonly filtroPago = signal<'pending_review' | 'all'>('pending_review');
+  notaRevision = '';
+  // Agenda
+  motivoBloqueo = '';
+  bloqueoDesde = '';
+  bloqueoHasta = '';
+  // Regalos
+  readonly tarjetaRegalando = signal<string | null>(null);
+  destinatariaRegalo = '';
+  notaRegalo = '';
+  codigoCanje = '';
+  nombrePersonaCanje = '';
+  // Configuración
+  formConfig = {
+    nombreNegocio: this.tienda.configuracionApp().nombreNegocio,
+    telefonoWhatsapp: this.tienda.configuracionApp().telefonoWhatsapp,
+    correoContacto: this.tienda.configuracionApp().correoContacto,
+    abonoRequeridoClp: this.tienda.configuracionApp().abonoRequeridoClp,
+    diasVigenciaRecompensa: this.tienda.configuracionApp().diasVigenciaRecompensa,
+    horasMinimasCancelacion: this.tienda.configuracionApp().horasMinimasCancelacion,
+  };
+
+  readonly mostrarMasPestanas = signal(false);
+  readonly escanerQrAbierto = signal(false);
+  readonly errorEscanerQr = signal('');
+  private streamQr: MediaStream | null = null;
+  private intervaloQr: ReturnType<typeof setInterval> | null = null;
+
+  readonly pestanasPrincipales: { id: PestanaAdmin; etiqueta: string; icono: string }[] = [
+    { id: 'resumen', etiqueta: 'Resumen', icono: 'dashboard' },
+    { id: 'reservas', etiqueta: 'Reservas', icono: 'event' },
+    { id: 'atenciones', etiqueta: 'Atenciones y sellos', icono: 'fact_check' },
+    { id: 'clientas', etiqueta: 'Clientas', icono: 'group' },
+    { id: 'contenidos', etiqueta: 'Servicios', icono: 'edit_note' },
+  ];
+
+  readonly pestanasSecundarias: { id: PestanaAdmin; etiqueta: string; icono: string }[] = [
+    { id: 'pagos', etiqueta: 'Pagos', icono: 'payments' },
+    { id: 'agenda', etiqueta: 'Agenda', icono: 'calendar_month' },
+    { id: 'tarjetas', etiqueta: 'Tarjetas', icono: 'loyalty' },
+    { id: 'regalos', etiqueta: 'Regalos', icono: 'redeem' },
+    { id: 'configuracion', etiqueta: 'Configuración', icono: 'settings' },
+    { id: 'auditoria', etiqueta: 'Historial', icono: 'history' },
+  ];
+
+  seleccionarPestana(id: PestanaAdmin): void {
+    this.pestanaActiva.set(id);
+    this.mostrarMasPestanas.set(false);
+  }
+
+  readonly tarjetasPendientesPremio = computed(() =>
+    this.tienda.tarjetas().filter((t) => t.estado === 'reward_pending')
+  );
+
+  readonly clientasFiltradas = computed(() => {
+    const q = this.busquedaClienta.trim().toLowerCase();
+    const lista = this.tienda.clientas();
+    if (!q) return lista;
+    return lista.filter(
+      (c) =>
+        c.nombreCompleto.toLowerCase().includes(q) ||
+        c.codigo.toLowerCase().includes(q) ||
+        c.telefono.toLowerCase().includes(q) ||
+        c.tokenQr.toLowerCase().includes(q)
+    );
+  });
+
+  readonly clientaSeleccionada = computed(() => {
+    const id = this.idClientaSeleccionada();
+    return this.tienda.clientas().find((c) => c.id === id) ?? null;
+  });
+
+  readonly tarjetasActivasClientaSeleccionada = computed(() => {
+    const cli = this.clientaSeleccionada();
+    if (!cli) return [];
+    return this.tienda
+      .programas()
+      .map((p) => this.tienda.obtenerTarjetaActivaEspecialidad(cli.id, p.idEspecialidad)!)
+      .filter(Boolean);
+  });
+
+  readonly pagosDisponiblesClienta = computed(() => {
+    const cli = this.clientaSeleccionada();
+    if (!cli) return [];
+    return this.tienda.pagosValidadosDeClienta(cli.id);
+  });
+
+  readonly reservasOrdenadas = computed(() =>
+    [...this.tienda.reservas()].sort((a, b) => b.comienzaEn.localeCompare(a.comienzaEn))
+  );
+
+  readonly pagosFiltrados = computed(() => {
+    const filtro = this.filtroPago();
+    const lista = [...this.tienda.pagos()].sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+    return filtro === 'all' ? lista : lista.filter((p) => p.estado === filtro);
+  });
+
+  readonly regalosOrdenados = computed(() =>
+    [...this.tienda.regalos()].sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))
+  );
+
+  readonly consentimientosClienta = computed(() => {
+    const cli = this.clientaSeleccionada();
+    return cli ? this.tienda.consentimientosDeClienta(cli.id) : [];
+  });
+
+  ingresarAdmin(): void {
+    const ok = this.tienda.iniciarSesionAdmin(this.claveAcceso);
+    if (!ok) {
+      this.errorIngreso.set('Clave incorrecta. Verifica tu clave de acceso.');
+    } else {
+      this.errorIngreso.set('');
+      this.claveAcceso = '';
+    }
+  }
+
+  seleccionarClienta(cli: Clienta): void {
+    this.idClientaSeleccionada.set(cli.id);
+    this.idTarjetaCorrigiendo.set(null);
+    this.idPagoAtencion = this.tienda.pagosValidadosDeClienta(cli.id)[0]?.id ?? '';
+  }
+
+  async abrirEscanerQr(): Promise<void> {
+    this.errorEscanerQr.set('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.errorEscanerQr.set('Tu navegador no permite abrir la cámara. Usa el buscador de texto.');
+      return;
+    }
+
+    const BarcodeDetectorCtor = (window as unknown as {
+      BarcodeDetector?: new (opts: { formats: string[] }) => {
+        detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+      };
+    }).BarcodeDetector;
+
+    if (!BarcodeDetectorCtor) {
+      this.errorEscanerQr.set(
+        'Este navegador no soporta lectura automática de QR. Usa Chrome/Edge o escribe el código arriba.'
+      );
+      return;
+    }
+
+    try {
+      this.streamQr = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      this.escanerQrAbierto.set(true);
+
+      setTimeout(() => {
+        const video = document.getElementById('video-escaner-qr') as HTMLVideoElement | null;
+        if (!video || !this.streamQr) return;
+        video.srcObject = this.streamQr;
+        void video.play();
+
+        const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+        this.intervaloQr = setInterval(async () => {
+          if (video.readyState < 2) return;
+          try {
+            const codigos = await detector.detect(video);
+            const valor = codigos[0]?.rawValue?.trim();
+            if (!valor) return;
+
+            const encontrada = this.tienda
+              .clientas()
+              .find(
+                (c) =>
+                  c.tokenQr === valor ||
+                  c.id === valor ||
+                  c.codigo.toLowerCase() === valor.toLowerCase()
+              );
+
+            if (encontrada) {
+              this.seleccionarClienta(encontrada);
+              this.mostrarAviso(true, `Clienta detectada por QR: ${encontrada.nombreCompleto}`);
+              this.cerrarEscanerQr();
+            } else {
+              this.busquedaClienta = valor;
+              this.cerrarEscanerQr();
+            }
+          } catch {
+            // Ignorar errores puntuales de lectura de cuadro.
+          }
+        }, 350);
+      }, 100);
+    } catch {
+      this.errorEscanerQr.set('No se pudo acceder a la cámara. Revisa los permisos del navegador.');
+    }
+  }
+
+  cerrarEscanerQr(): void {
+    if (this.intervaloQr) {
+      clearInterval(this.intervaloQr);
+      this.intervaloQr = null;
+    }
+    if (this.streamQr) {
+      this.streamQr.getTracks().forEach((t) => t.stop());
+      this.streamQr = null;
+    }
+    this.escanerQrAbierto.set(false);
+  }
+
+  guardarDatosTransferencia(): void {
+    const actual = this.tienda.configuracionApp();
+    this.tienda.actualizarConfiguracionApp({
+      datosTransferencia: { ...actual.datosTransferencia },
+    });
+    this.mostrarAviso(true, 'Datos de transferencia guardados.');
+  }
+
+  promoEditandoId: string | null = null;
+  promoTitulo = '';
+  promoDescripcion = '';
+  promoEtiqueta = 'Promoción';
+
+  editarPromocion(p: {
+    id: string;
+    titulo: string;
+    descripcion: string;
+    etiqueta: string;
+  }): void {
+    this.promoEditandoId = p.id;
+    this.promoTitulo = p.titulo;
+    this.promoDescripcion = p.descripcion;
+    this.promoEtiqueta = p.etiqueta;
+  }
+
+  limpiarFormPromocion(): void {
+    this.promoEditandoId = null;
+    this.promoTitulo = '';
+    this.promoDescripcion = '';
+    this.promoEtiqueta = 'Promoción';
+  }
+
+  guardarPromocion(): void {
+    if (!this.promoTitulo.trim()) {
+      this.mostrarAviso(false, 'Ingresa el título de la promoción.');
+      return;
+    }
+    if (this.promoEditandoId) {
+      this.tienda.promociones.update((lista) =>
+        lista.map((p) =>
+          p.id === this.promoEditandoId
+            ? {
+                ...p,
+                titulo: this.promoTitulo.trim(),
+                descripcion: this.promoDescripcion.trim(),
+                etiqueta: this.promoEtiqueta.trim() || 'Promoción',
+              }
+            : p
+        )
+      );
+      this.mostrarAviso(true, 'Promoción actualizada.');
+    } else {
+      this.tienda.promociones.update((lista) => [
+        {
+          id: `promo-${Date.now()}`,
+          titulo: this.promoTitulo.trim(),
+          descripcion: this.promoDescripcion.trim(),
+          etiqueta: this.promoEtiqueta.trim() || 'Promoción',
+          precioOriginalTexto: '',
+          precioPromoTexto: '',
+          condiciones: 'Sujeto a disponibilidad de agenda.',
+          vigencia: 'Cupos limitados',
+          activa: true,
+        },
+        ...lista,
+      ]);
+      this.mostrarAviso(true, 'Promoción creada.');
+    }
+    this.limpiarFormPromocion();
+  }
+
+  alternarPromocion(id: string): void {
+    this.tienda.promociones.update((lista) =>
+      lista.map((p) => (p.id === id ? { ...p, activa: !p.activa } : p))
+    );
+  }
+
+  eliminarPromocion(id: string): void {
+    this.tienda.promociones.update((lista) => lista.filter((p) => p.id !== id));
+    this.mostrarAviso(true, 'Promoción eliminada.');
+  }
+
+  enviarAtencion(): void {
+    const cli = this.clientaSeleccionada();
+    if (!cli) return;
+    const res = this.tienda.registrarAtencion({
+      idClienta: cli.id,
+      idServicio: this.idServicioAtencion,
+      idPago: this.idPagoAtencion,
+      fechaRealizada: this.fechaAtencion,
+      notas: this.notasAtencion,
+    });
+    this.mostrarAviso(res.exito, res.mensaje);
+    if (res.exito) {
+      this.notasAtencion = '';
+      this.idPagoAtencion = this.tienda.pagosValidadosDeClienta(cli.id)[0]?.id ?? '';
+    }
+  }
+
+  canjearPremio(idTarjeta: string): void {
+    const res = this.tienda.canjearRecompensa(idTarjeta, true);
+    this.mostrarAviso(res.exito, res.mensaje);
+  }
+
+  abrirCorreccion(idTarjeta: string): void {
+    this.idTarjetaCorrigiendo.set(idTarjeta);
+    this.motivoCorreccion = '';
+  }
+
+  confirmarCorreccion(idTarjeta: string): void {
+    const res = this.tienda.corregirUltimoSello(idTarjeta, this.motivoCorreccion);
+    this.mostrarAviso(res.exito, res.mensaje);
+    if (res.exito) {
+      this.idTarjetaCorrigiendo.set(null);
+      this.motivoCorreccion = '';
+    }
+  }
+
+  crearClienta(): void {
+    const res = this.tienda.registrarClienta({
+      nombreCompleto: this.nombreNuevaClienta,
+      telefono: this.telefonoNuevaClienta,
+      correo: this.correoNuevaClienta,
+    });
+    this.mostrarAviso(res.exito, res.mensaje);
+    if (res.exito && res.datos) {
+      this.nombreNuevaClienta = '';
+      this.telefonoNuevaClienta = '';
+      this.correoNuevaClienta = '';
+      this.idClientaSeleccionada.set(res.datos.id);
+    }
+  }
+
+  regenerarQr(idClienta: string): void {
+    const res = this.tienda.regenerarQrClienta(idClienta);
+    this.mostrarAviso(res.exito, res.mensaje);
+  }
+
+  irARegistrarVisita(cli: Clienta): void {
+    this.seleccionarClienta(cli);
+    this.pestanaActiva.set('atenciones');
+  }
+
+  actualizarVisitasPrograma(idEspecialidad: IdEspecialidad, visitas: number): void {
+    const valor = Number(visitas);
+    if (valor >= 2 && valor <= 12) {
+      this.tienda.actualizarConfiguracionPrograma(idEspecialidad, { visitasRequeridas: valor });
+    }
+  }
+
+  actualizarRecompensaPrograma(idEspecialidad: IdEspecialidad, tituloRecompensa: string): void {
+    this.tienda.actualizarConfiguracionPrograma(idEspecialidad, { tituloRecompensa });
+  }
+
+  abrirFormularioNuevoServicio(): void {
+    this.categoriaNuevaTexto = '';
+    this.precioInput = '';
+    this.precioAproximado = false;
+    this.duracionMinutosInput = 60;
+    this.servicioEditando.set({
+      id: `srv-${Date.now()}`,
+      nombre: '',
+      categoria: 'faciales',
+      especialidadFidelizacion: 'faciales',
+      descripcionCorta: '',
+      descripcionCompleta: '',
+      beneficios: ['Beneficio por definir'],
+      duracionTexto: '60 min',
+      duracionMinutos: 60,
+      precioTexto: '[Precio por definir]',
+      precioClp: 0,
+      precioAproximado: false,
+      cuidadoPrevio: 'Por definir',
+      cuidadoPosterior: 'Por definir',
+      imagenUrl: this.tienda.servicios()[0]?.imagenUrl ?? '',
+      destacado: false,
+      activo: true,
+    });
+  }
+
+  editarServicio(srv: Servicio): void {
+    this.categoriaNuevaTexto = '';
+    const monto = srv.precioClp ?? Number(srv.precioTexto.replace(/\D/g, ''));
+    this.precioInput = monto > 0 ? monto.toLocaleString('es-CL') : '';
+    this.precioAproximado = Boolean(srv.precioAproximado || srv.precioTexto.toLowerCase().includes('aprox'));
+    this.duracionMinutosInput = srv.duracionMinutos ?? null;
+    this.servicioEditando.set({ ...srv, beneficios: [...srv.beneficios] });
+  }
+
+  alEscribirPrecio(valor: string): void {
+    const digitos = valor.replace(/\D/g, '');
+    if (!digitos) {
+      this.precioInput = '';
+      return;
+    }
+    this.precioInput = Number(digitos).toLocaleString('es-CL');
+  }
+
+  sincronizarEspecialidadServicio(srv: Servicio): void {
+    const mapa: Record<string, IdEspecialidad> = {
+      unas: 'unas',
+      faciales: 'faciales',
+      masajes: 'masajes',
+      maquillaje: 'belleza',
+      pestanas: 'belleza',
+    };
+    if (mapa[srv.categoria]) {
+      srv.especialidadFidelizacion = mapa[srv.categoria];
+    }
+  }
+
+  guardarFormularioServicio(): void {
+    const form = this.servicioEditando();
+    if (!form) return;
+    if (!form.nombre.trim()) {
+      this.mostrarAviso(false, 'Ingresa el nombre del servicio antes de guardar.');
+      return;
+    }
+    if (form.categoria === '__nueva__') {
+      const nueva = this.categoriaNuevaTexto.trim().toLowerCase();
+      if (!nueva) {
+        this.mostrarAviso(false, 'Escribe el nombre de la nueva categoría (ej: Cejas).');
+        return;
+      }
+      form.categoria = nueva;
+    }
+
+    const monto = Number(this.precioInput.replace(/\D/g, '')) || 0;
+    form.precioClp = monto;
+    form.precioAproximado = this.precioAproximado;
+    form.precioTexto =
+      monto > 0
+        ? `$${monto.toLocaleString('es-CL')}${this.precioAproximado ? ' aprox.' : ''}`
+        : '[Precio por definir]';
+
+    if (this.duracionMinutosInput && this.duracionMinutosInput > 0) {
+      form.duracionMinutos = this.duracionMinutosInput;
+      form.duracionTexto = `${this.duracionMinutosInput} min`;
+    }
+
+    if (!form.descripcionCompleta.trim()) {
+      form.descripcionCompleta = form.descripcionCorta || form.nombre;
+    }
+
+    this.sincronizarEspecialidadServicio(form);
+    this.tienda.guardarServicio(form);
+    this.servicioEditando.set(null);
+    this.mostrarAviso(true, `Servicio "${form.nombre}" guardado correctamente.`);
+  }
+
+  restaurarDemo(): void {
+    this.tienda.restaurarDatosDemo();
+    this.idClientaSeleccionada.set(this.tienda.clientas()[0]?.id ?? null);
+    this.mostrarAviso(true, 'Datos de demostración restaurados.');
+  }
+
+  obtenerNombreClienta(idClienta: string): string {
+    return this.tienda.clientas().find((c) => c.id === idClienta)?.nombreCompleto ?? 'Clienta';
+  }
+
+  obtenerNombreServicio(idServicio: string): string {
+    return this.tienda.obtenerServicio(idServicio)?.nombre ?? 'Servicio';
+  }
+
+  casillas(cantidad: number): number[] {
+    return Array.from({ length: cantidad }, (_, i) => i);
+  }
+
+  /* ----------------------------- Reservas ----------------------------- */
+
+  confirmarReserva(id: string): void {
+    this.mostrarRes(this.tienda.confirmarReserva(id));
+  }
+
+  esperarAbono(id: string): void {
+    this.mostrarRes(this.tienda.marcarReservaEsperaAbono(id));
+  }
+
+  cancelarReserva(id: string): void {
+    this.mostrarRes(this.tienda.cancelarReserva(id, this.motivoCancelacion, true));
+    this.motivoCancelacion = '';
+  }
+
+  finalizarReserva(id: string): void {
+    this.mostrarRes(this.tienda.finalizarReserva(id));
+  }
+
+  noShowReserva(id: string): void {
+    this.mostrarRes(this.tienda.marcarReservaNoShow(id));
+  }
+
+  /* ------------------------------ Pagos ------------------------------- */
+
+  validarPago(id: string): void {
+    this.mostrarRes(this.tienda.validarPago(id));
+  }
+
+  rechazarPago(id: string): void {
+    this.mostrarRes(this.tienda.rechazarPago(id, this.notaRevision));
+    this.notaRevision = '';
+  }
+
+  duplicarPago(id: string): void {
+    this.mostrarRes(this.tienda.marcarPagoDuplicado(id));
+  }
+
+  registrarExcedente(idPago: string, opcion: 'credit' | 'refund'): void {
+    this.mostrarRes(this.tienda.resolverExcedente(idPago, opcion));
+  }
+
+  /* ------------------------------ Agenda ------------------------------ */
+
+  guardarBloqueo(): void {
+    if (!this.bloqueoDesde || !this.bloqueoHasta) {
+      this.mostrarAviso(false, 'Indica el inicio y el término del bloqueo.');
+      return;
+    }
+    const res = this.tienda.bloquearFecha({
+      comienzaEn: new Date(this.bloqueoDesde).toISOString(),
+      terminaEn: new Date(this.bloqueoHasta).toISOString(),
+      motivo: this.motivoBloqueo,
+    });
+    this.mostrarAviso(res.exito, res.mensaje);
+    if (res.exito) {
+      this.motivoBloqueo = '';
+      this.bloqueoDesde = '';
+      this.bloqueoHasta = '';
+    }
+  }
+
+  eliminarBloqueo(id: string): void {
+    this.tienda.eliminarFechaBloqueada(id);
+    this.mostrarAviso(true, 'Bloqueo eliminado.');
+  }
+
+  /* ------------------------------ Regalos ----------------------------- */
+
+  abrirRegalo(idTarjeta: string): void {
+    this.tarjetaRegalando.set(idTarjeta);
+    this.destinatariaRegalo = '';
+    this.notaRegalo = '';
+  }
+
+  confirmarRegalo(): void {
+    const idTarjeta = this.tarjetaRegalando();
+    if (!idTarjeta) return;
+    const res = this.tienda.crearRegalo(idTarjeta, this.destinatariaRegalo, this.notaRegalo);
+    this.mostrarAviso(res.exito, res.mensaje);
+    if (res.exito) {
+      this.tarjetaRegalando.set(null);
+      this.destinatariaRegalo = '';
+      this.notaRegalo = '';
+    }
+  }
+
+  canjearRegalo(id: string): void {
+    this.mostrarRes(this.tienda.canjearRegalo(id, this.nombrePersonaCanje));
+    this.nombrePersonaCanje = '';
+  }
+
+  cancelarRegalo(id: string): void {
+    this.mostrarRes(this.tienda.cancelarRegalo(id, 'Cancelado desde el panel.'));
+  }
+
+  /* --------------------------- Consentimientos ----------------------- */
+
+  otorgarConsentimiento(finalidad: FinalidadConsentimiento, otorgado: boolean): void {
+    const cli = this.clientaSeleccionada();
+    if (!cli) return;
+    const res = this.tienda.registrarConsentimiento({
+      idClienta: cli.id,
+      finalidad,
+      otorgado,
+      origen: 'panel_admin',
+    });
+    this.mostrarAviso(res.exito, res.mensaje);
+  }
+
+  /* --------------------------- Configuración -------------------------- */
+
+  guardarConfiguracion(): void {
+    this.tienda.actualizarConfiguracionApp(this.formConfig);
+    this.mostrarAviso(true, 'Configuración guardada.');
+  }
+
+  private mostrarRes(res: { exito: boolean; mensaje: string }): void {
+    this.mostrarAviso(res.exito, res.mensaje);
+  }
+
+  private mostrarAviso(exito: boolean, mensaje: string): void {
+    this.estadoExito.set(exito);
+    this.mensajeEstado.set(mensaje);
+  }
+}

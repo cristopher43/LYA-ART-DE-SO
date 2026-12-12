@@ -1,0 +1,22 @@
+@if (visible()) {
+  <div
+    class="splash"
+    [class.splash--saliendo]="saliendo()"
+    (click)="cerrar()"
+    role="img"
+    aria-label="Art de Soi — Belleza que inspira"
+  >
+    <div class="splash__contenido">
+      <img
+        src="/brand/logo-main.png"
+        alt=""
+        width="480"
+        height="461"
+        class="splash__logo"
+        fetchpriority="high"
+        decoding="async"
+      />
+      <p class="splash__lema">Belleza que inspira</p>
+    </div>
+  </div>
+}

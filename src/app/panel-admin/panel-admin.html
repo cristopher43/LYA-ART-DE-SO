@@ -1,0 +1,1272 @@
+<section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  @if (!tienda.adminAutenticado()) {
+    <div class="mx-auto max-w-md rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-7 shadow-xs sm:p-9">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-primary">
+        <span class="material-symbols-outlined text-[16px]">lock</span>
+        Acceso privado
+      </span>
+      <h1 class="mt-4 font-serif text-3xl font-medium text-on-surface">
+        Panel administrativo
+      </h1>
+      <p class="mt-2 text-sm text-on-surface-variant">
+        Ingresa tu clave administrativa para gestionar clientas, atenciones, tarjetas, recompensas y contenidos del sitio.
+      </p>
+
+      <form (ngSubmit)="ingresarAdmin()" class="mt-6 space-y-4">
+        <div>
+          <label for="clave-admin" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+            Clave de acceso
+          </label>
+          <input
+            id="clave-admin"
+            type="password"
+            [(ngModel)]="claveAcceso"
+            name="claveAcceso"
+            placeholder="Ingresa clave"
+            class="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+          />
+        </div>
+
+        @if (errorIngreso()) {
+          <p class="rounded-xl bg-error-container px-3.5 py-2.5 text-xs font-medium text-on-error-container">
+            {{ errorIngreso() }}
+          </p>
+        }
+
+        <button
+          type="submit"
+          class="w-full rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary/90"
+        >
+          Ingresar al panel
+        </button>
+      </form>
+
+      <p class="mt-5 rounded-xl bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface-variant">
+        Acceso de demostración: la clave ya no se muestra en pantalla. Consúltala en el README del proyecto.
+      </p>
+    </div>
+  } @else {
+    <div class="flex flex-col justify-between gap-4 border-b border-outline-variant/40 pb-6 sm:flex-row sm:items-center">
+      <div>
+        <span class="rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-primary">
+          Panel privado
+        </span>
+        <h1 class="mt-2 font-serif text-3xl font-medium text-on-surface">
+          Administración del negocio
+        </h1>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          (click)="tienda.cerrarSesionAdmin()"
+          class="inline-flex items-center gap-1.5 rounded-full bg-surface-container px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-high"
+        >
+          <span class="material-symbols-outlined text-[16px]">logout</span>
+          Cerrar sesión
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-center gap-2">
+      @for (tab of pestanasPrincipales; track tab.id) {
+        <button
+          type="button"
+          (click)="seleccionarPestana(tab.id)"
+          class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm"
+          [class]="
+            pestanaActiva() === tab.id
+              ? 'bg-primary text-on-primary'
+              : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+          "
+        >
+          <span class="material-symbols-outlined text-[17px]">{{ tab.icono }}</span>
+          {{ tab.etiqueta }}
+          @if (tab.id === 'reservas' && tienda.reservasPendientes().length > 0) {
+            <span class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1.5 text-[11px] font-bold text-on-error">
+              {{ tienda.reservasPendientes().length }}
+            </span>
+          }
+        </button>
+      }
+
+      <div class="relative">
+        <button
+          type="button"
+          (click)="mostrarMasPestanas.set(!mostrarMasPestanas())"
+          class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm"
+          [class]="
+            mostrarMasPestanas()
+              ? 'bg-secondary-container text-on-secondary-container'
+              : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+          "
+        >
+          <span class="material-symbols-outlined text-[17px]">more_horiz</span>
+          Más opciones
+        </button>
+
+        @if (mostrarMasPestanas()) {
+          <div class="absolute left-0 z-20 mt-2 w-52 rounded-2xl border border-outline-variant/50 bg-surface-container-lowest p-2 shadow-lg">
+            @for (tab of pestanasSecundarias; track tab.id) {
+              <button
+                type="button"
+                (click)="seleccionarPestana(tab.id)"
+                class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
+                [class]="
+                  pestanaActiva() === tab.id
+                    ? 'bg-primary text-on-primary'
+                    : 'text-on-surface-variant hover:bg-surface-container-low'
+                "
+              >
+                <span class="material-symbols-outlined text-[17px]">{{ tab.icono }}</span>
+                {{ tab.etiqueta }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (tienda.reservasPendientes().length > 0 && pestanaActiva() !== 'reservas') {
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary-container/40 px-4 py-3 text-sm text-on-surface">
+        <div class="flex items-center gap-2 font-medium">
+          <span class="material-symbols-outlined text-[20px] text-primary">notifications_active</span>
+          <span>
+            Tienes <strong>{{ tienda.reservasPendientes().length }}</strong>
+            {{ tienda.reservasPendientes().length === 1 ? 'reserva pendiente' : 'reservas pendientes' }} por revisar.
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="seleccionarPestana('reservas')"
+          class="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary/90"
+        >
+          Ver reservas
+        </button>
+      </div>
+    }
+
+    @if (mensajeEstado()) {
+      <div
+        class="mt-5 flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-medium"
+        [class]="
+          estadoExito()
+            ? 'bg-secondary-container/70 text-on-secondary-container'
+            : 'bg-error-container text-on-error-container'
+        "
+      >
+        <span>{{ mensajeEstado() }}</span>
+        <button type="button" (click)="mensajeEstado.set('')" class="text-xs underline">Cerrar</button>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'resumen') {
+      <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5">
+          <p class="text-xs font-medium text-on-surface-variant">Clientas registradas</p>
+          <p class="mt-2 font-serif text-3xl text-on-surface">{{ tienda.estadisticasAdmin().totalClientas }}</p>
+        </div>
+        <div class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5">
+          <p class="text-xs font-medium text-on-surface-variant">Atenciones confirmadas</p>
+          <p class="mt-2 font-serif text-3xl text-on-surface">{{ tienda.estadisticasAdmin().totalAtenciones }}</p>
+        </div>
+        <div class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5">
+          <p class="text-xs font-medium text-on-surface-variant">Tarjetas en progreso</p>
+          <p class="mt-2 font-serif text-3xl text-on-surface">{{ tienda.estadisticasAdmin().tarjetasEnProgreso }}</p>
+        </div>
+        <div class="rounded-2xl bg-secondary-container/70 p-5">
+          <p class="text-xs font-semibold text-on-secondary-container">Por entregar (canje)</p>
+          <p class="mt-2 font-serif text-3xl text-on-secondary-container">{{ tienda.estadisticasAdmin().tarjetasPendientesCanje }}</p>
+        </div>
+        <div class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5">
+          <p class="text-xs font-medium text-on-surface-variant">Recompensas canjeadas</p>
+          <p class="mt-2 font-serif text-3xl text-on-surface">{{ tienda.estadisticasAdmin().tarjetasCanjeadas }}</p>
+        </div>
+        <div class="rounded-2xl bg-secondary-container/50 p-5">
+          <p class="text-xs font-semibold text-on-secondary-container">Reservas por revisar</p>
+          <p class="mt-2 font-serif text-3xl text-on-secondary-container">{{ tienda.estadisticasAdmin().reservasPendientes }}</p>
+        </div>
+        <div class="rounded-2xl bg-secondary-container/50 p-5">
+          <p class="text-xs font-semibold text-on-secondary-container">Pagos por revisar</p>
+          <p class="mt-2 font-serif text-3xl text-on-secondary-container">{{ tienda.estadisticasAdmin().pagosPendientes }}</p>
+        </div>
+      </div>
+
+      <div class="mt-8 grid gap-6 lg:grid-cols-2">
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Recompensas listas para entregar</h2>
+          <div class="mt-4 space-y-3">
+            @for (tarjeta of tarjetasPendientesPremio(); track tarjeta.id) {
+              <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container-low p-4">
+                <div>
+                  <p class="text-sm font-semibold text-on-surface">
+                    {{ obtenerNombreClienta(tarjeta.idClienta) }} · {{ tarjeta.codigoTarjeta }}
+                  </p>
+                  <p class="text-xs text-primary">{{ tarjeta.tituloRecompensa }}</p>
+                </div>
+                <button
+                  type="button"
+                  (click)="canjearPremio(tarjeta.id)"
+                  class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary"
+                >
+                  Marcar entregada
+                </button>
+              </div>
+            } @empty {
+              <p class="text-sm text-on-surface-variant">No hay recompensas pendientes de entrega.</p>
+            }
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Última actividad</h2>
+          <div class="mt-4 space-y-2.5">
+            @for (log of tienda.registros().slice(0, 5); track log.id) {
+              <div class="rounded-xl bg-surface-container-low/60 px-4 py-2.5 text-xs">
+                <div class="flex justify-between font-semibold text-on-surface">
+                  <span>{{ log.accion }}</span>
+                  <span class="text-on-surface-variant">{{ log.fechaHora.slice(0, 10) }}</span>
+                </div>
+                <p class="mt-0.5 text-on-surface-variant">{{ log.detalle }}</p>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'reservas') {
+      <div class="mt-6 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-serif text-2xl font-medium text-on-surface">Solicitudes y reservas</h2>
+            <p class="mt-1 text-xs text-on-surface-variant">
+              Las clientas solicitan; Ali revisa, confirma y gestiona la agenda. Los estados internos se muestran traducidos.
+            </p>
+          </div>
+          <input
+            type="text"
+            [(ngModel)]="motivoCancelacion"
+            placeholder="Motivo de cancelación (opcional)"
+            class="w-full max-w-xs rounded-xl border border-outline-variant bg-surface px-3 py-2 text-xs"
+          />
+        </div>
+
+        <div class="grid gap-3">
+          @for (reserva of reservasOrdenadas(); track reserva.id) {
+            <article class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="text-sm font-semibold text-on-surface">
+                    {{ obtenerNombreServicio(reserva.idServicio) }}
+                    <span class="text-on-surface-variant">· {{ obtenerNombreClienta(reserva.idClienta) }}</span>
+                  </p>
+                  <p class="text-xs text-on-surface-variant">
+                    {{ formatearFechaHora(reserva.comienzaEn) }} — {{ formatearFechaHora(reserva.terminaEn) }}
+                  </p>
+                  <p class="mt-1 text-xs text-on-surface-variant">
+                    Precio: {{ formatearClp(reserva.precioAcordadoClp) }} · Abono: {{ formatearClp(reserva.abonoRequeridoClp) }}
+                  </p>
+                  @if (reserva.notasClienta) {
+                    <p class="mt-1 text-xs italic text-on-surface-variant">“{{ reserva.notasClienta }}”</p>
+                  }
+                  @if (reserva.motivoCancelacion) {
+                    <p class="mt-1 text-xs text-error">{{ reserva.motivoCancelacion }}</p>
+                  }
+                </div>
+                <span [class]="claseReserva(reserva.estado)">{{ etiquetaReserva(reserva.estado) }}</span>
+              </div>
+
+              <div class="mt-3 flex flex-wrap gap-2">
+                @if (reserva.estado === 'requested') {
+                  <button type="button" (click)="confirmarReserva(reserva.id)" class="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary">Confirmar</button>
+                  <button type="button" (click)="esperarAbono(reserva.id)" class="rounded-full bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container">Pedir abono</button>
+                }
+                @if (reserva.estado === 'awaiting_deposit') {
+                  <button type="button" (click)="confirmarReserva(reserva.id)" class="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary">Confirmar</button>
+                }
+                @if (reserva.estado === 'confirmed') {
+                  <button type="button" (click)="finalizarReserva(reserva.id)" class="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary">Finalizar</button>
+                  <button type="button" (click)="noShowReserva(reserva.id)" class="rounded-full border border-outline-variant px-3 py-1.5 text-xs font-medium text-on-surface-variant">No asistió</button>
+                }
+                @if (reserva.estado === 'requested' || reserva.estado === 'awaiting_deposit' || reserva.estado === 'confirmed') {
+                  <button type="button" (click)="cancelarReserva(reserva.id)" class="rounded-full border border-error/40 px-3 py-1.5 text-xs font-medium text-error">Cancelar</button>
+                }
+              </div>
+            </article>
+          } @empty {
+            <p class="rounded-2xl border border-dashed border-outline-variant p-6 text-center text-sm text-on-surface-variant">
+              No hay reservas registradas.
+            </p>
+          }
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'pagos') {
+      <div class="mt-6 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-serif text-2xl font-medium text-on-surface">Pagos y abonos</h2>
+            <p class="mt-1 text-xs text-on-surface-variant">
+              Registro manual, revisión y validación por Ali. Un pago validado habilita el sello de la atención.
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              (click)="filtroPago.set('pending_review')"
+              [class]="filtroPago() === 'pending_review' ? 'rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary' : 'rounded-full bg-surface-container px-3 py-1.5 text-xs font-semibold text-on-surface-variant'"
+            >
+              Pendientes
+            </button>
+            <button
+              type="button"
+              (click)="filtroPago.set('all')"
+              [class]="filtroPago() === 'all' ? 'rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary' : 'rounded-full bg-surface-container px-3 py-1.5 text-xs font-semibold text-on-surface-variant'"
+            >
+              Todos
+            </button>
+          </div>
+        </div>
+
+        <input
+          type="text"
+          [(ngModel)]="notaRevision"
+          placeholder="Nota de revisión (para rechazos)"
+          class="w-full max-w-md rounded-xl border border-outline-variant bg-surface px-3 py-2 text-xs"
+        />
+
+        <div class="grid gap-3">
+          @for (pago of pagosFiltrados(); track pago.id) {
+            <article class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="text-sm font-semibold text-on-surface">
+                    {{ formatearClp(pago.montoClp) }} · {{ etiquetaMetodo(pago.metodo) }}
+                  </p>
+                  <p class="text-xs text-on-surface-variant">
+                    {{ obtenerNombreClienta(pago.idClienta) }} · Pago {{ pago.id }}
+                    @if (pago.idReserva) { · Reserva {{ pago.idReserva }} }
+                  </p>
+                  @if (pago.referenciaTransferencia) {
+                    <p class="text-xs text-on-surface-variant">Referencia: {{ pago.referenciaTransferencia }}</p>
+                  }
+                  @if (pago.notaRevision) {
+                    <p class="mt-1 text-xs italic text-on-surface-variant">{{ pago.notaRevision }}</p>
+                  }
+                </div>
+                <div class="text-right">
+                  <span [class]="clasePago(pago.estado)">{{ etiquetaPago(pago.estado) }}</span>
+                  @if (pago.idReserva && pago.estado === 'validated' && tienda.excedenteReserva(pago.idReserva) > 0) {
+                    <p class="mt-1 text-[11px] font-semibold text-primary">
+                      Excedente: {{ formatearClp(tienda.excedenteReserva(pago.idReserva)) }}
+                    </p>
+                  }
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-wrap gap-2">
+                @if (pago.estado === 'pending_review') {
+                  <button type="button" (click)="validarPago(pago.id)" class="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary">Validar</button>
+                  <button type="button" (click)="rechazarPago(pago.id)" class="rounded-full border border-error/40 px-3 py-1.5 text-xs font-medium text-error">Rechazar</button>
+                  <button type="button" (click)="duplicarPago(pago.id)" class="rounded-full border border-outline-variant px-3 py-1.5 text-xs font-medium text-on-surface-variant">Duplicado</button>
+                }
+                @if (pago.idReserva && pago.estado === 'validated' && tienda.excedenteReserva(pago.idReserva) > 0) {
+                  <button type="button" (click)="registrarExcedente(pago.id, 'credit')" class="rounded-full bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container">Saldo a favor</button>
+                  <button type="button" (click)="registrarExcedente(pago.id, 'refund')" class="rounded-full border border-outline-variant px-3 py-1.5 text-xs font-medium text-on-surface-variant">Devolución</button>
+                }
+              </div>
+            </article>
+          } @empty {
+            <p class="rounded-2xl border border-dashed border-outline-variant p-6 text-center text-sm text-on-surface-variant">
+              No hay pagos en esta vista.
+            </p>
+          }
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'atenciones') {
+      <div class="mt-6 grid gap-6 lg:grid-cols-12">
+        <div class="space-y-4 lg:col-span-5">
+          <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-serif text-xl font-medium text-on-surface">1. Buscar clienta o escanear QR</h2>
+              <button
+                type="button"
+                (click)="escanerQrAbierto() ? cerrarEscanerQr() : abrirEscanerQr()"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary/90"
+              >
+                <span class="material-symbols-outlined text-[16px]">qr_code_scanner</span>
+                {{ escanerQrAbierto() ? 'Cerrar cámara' : 'Escanear QR' }}
+              </button>
+            </div>
+
+            @if (errorEscanerQr()) {
+              <p class="mt-2 rounded-xl bg-error-container px-3 py-2 text-xs text-on-error-container">
+                {{ errorEscanerQr() }}
+              </p>
+            }
+
+            @if (escanerQrAbierto()) {
+              <div class="mt-3 overflow-hidden rounded-2xl border border-primary/40 bg-black">
+                <video id="video-escaner-qr" class="h-56 w-full object-cover" autoplay muted playsinline></video>
+              </div>
+            }
+            <input
+              type="text"
+              [(ngModel)]="busquedaClienta"
+              placeholder="Nombre, teléfono, ALI-0001 o token QR..."
+              class="mt-3 w-full rounded-xl border border-outline-variant bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
+            />
+
+            <div class="mt-3 max-h-64 space-y-2 overflow-y-auto">
+              @for (cli of clientasFiltradas(); track cli.id) {
+                <button
+                  type="button"
+                  (click)="seleccionarClienta(cli)"
+                  class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition"
+                  [class]="
+                    clientaSeleccionada()?.id === cli.id
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
+                  "
+                >
+                  <div>
+                    <p class="font-semibold">{{ cli.nombreCompleto }}</p>
+                    <p class="opacity-80">{{ cli.codigo }} · {{ cli.telefono }}</p>
+                  </div>
+                  <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (clientaSeleccionada(); as cli) {
+            <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-5">
+              <h2 class="font-serif text-xl font-medium text-on-surface">2. Registrar atención realizada y pagada</h2>
+              <p class="mt-1 text-xs text-on-surface-variant">
+                El sello solo se acredita si la atención está realizada y tiene un pago validado. La recompensa pendiente bloquea nuevos sellos.
+              </p>
+
+              <form (ngSubmit)="enviarAtencion()" class="mt-4 space-y-3">
+                <div>
+                  <label class="block text-xs font-semibold text-on-surface-variant">Servicio realizado</label>
+                  <select
+                    [(ngModel)]="idServicioAtencion"
+                    name="idServicioAtencion"
+                    class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary"
+                  >
+                    @for (srv of tienda.servicios(); track srv.id) {
+                      <option [value]="srv.id">
+                        {{ srv.nombre }} ({{ tienda.obtenerProgramaPorEspecialidad(srv.especialidadFidelizacion).sufijoCodigo }})
+                      </option>
+                    }
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-on-surface-variant">Pago validado que respalda la atención</label>
+                  <select
+                    [(ngModel)]="idPagoAtencion"
+                    name="idPagoAtencion"
+                    class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary"
+                  >
+                    <option value="">Selecciona un pago validado</option>
+                    @for (pago of pagosDisponiblesClienta(); track pago.id) {
+                      <option [value]="pago.id">
+                        {{ pago.id }} · {{ formatearClp(pago.montoClp) }} · {{ etiquetaMetodo(pago.metodo) }}
+                      </option>
+                    }
+                  </select>
+                  @if (pagosDisponiblesClienta().length === 0) {
+                    <p class="mt-1 text-[11px] text-error">
+                      No hay pagos validados disponibles. Regístralo y valídalo en la pestaña Pagos.
+                    </p>
+                  }
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-on-surface-variant">Fecha de atención</label>
+                  <input
+                    type="date"
+                    [(ngModel)]="fechaAtencion"
+                    name="fechaAtencion"
+                    class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-on-surface-variant">Nota opcional</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="notasAtencion"
+                    name="notasAtencion"
+                    placeholder="Ej: Con tarjeta física sellada también"
+                    class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  class="w-full rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-xs hover:bg-primary/90"
+                >
+                  Confirmar atención y sumar sello
+                </button>
+              </form>
+            </div>
+          }
+        </div>
+
+        <div class="lg:col-span-7">
+          @if (clientaSeleccionada(); as cli) {
+            <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-serif text-2xl font-medium text-on-surface">{{ cli.nombreCompleto }}</h2>
+                  <p class="text-xs text-on-surface-variant">
+                    {{ cli.codigo }} · {{ cli.telefono }} · QR: {{ cli.tokenQr }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                @for (tarjeta of tarjetasActivasClientaSeleccionada(); track tarjeta.id) {
+                  <div class="rounded-2xl border border-outline-variant/40 bg-surface-container-low/50 p-4">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-semibold text-primary">{{ tarjeta.codigoTarjeta }}</span>
+                      <span class="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-on-surface">
+                        {{ tarjeta.sellos.length }} / {{ tarjeta.visitasRequeridas }}
+                      </span>
+                    </div>
+                    <p class="mt-1 font-serif text-lg text-on-surface">
+                      {{ tienda.obtenerProgramaPorEspecialidad(tarjeta.idEspecialidad).nombre }}
+                    </p>
+
+                    <div class="mt-3 flex flex-wrap gap-1.5">
+                      @for (casilla of casillas(tarjeta.visitasRequeridas); track casilla) {
+                        <span
+                          class="inline-flex h-7 w-7 items-center justify-center rounded-full text-xs"
+                          [class]="
+                            casilla < tarjeta.sellos.length
+                              ? 'bg-primary text-on-primary'
+                              : 'border border-dashed border-outline-variant bg-surface text-outline'
+                          "
+                        >
+                          <span class="material-symbols-outlined text-[14px]">
+                            {{ casilla < tarjeta.sellos.length ? 'check' : 'circle' }}
+                          </span>
+                        </span>
+                      }
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap gap-2">
+                      @if (tarjeta.estado === 'reward_pending') {
+                        <button
+                          type="button"
+                          (click)="canjearPremio(tarjeta.id)"
+                          class="rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary"
+                        >
+                          Entregar recompensa
+                        </button>
+                      }
+                      @if (tarjeta.sellos.length > 0 && tarjeta.estado !== 'closed') {
+                        <button
+                          type="button"
+                          (click)="abrirCorreccion(tarjeta.id)"
+                          class="rounded-full border border-outline-variant bg-surface px-3 py-1.5 text-xs font-medium text-on-surface-variant hover:bg-error-container hover:text-on-error-container"
+                        >
+                          Corregir último sello
+                        </button>
+                      }
+                    </div>
+
+                    @if (idTarjetaCorrigiendo() === tarjeta.id) {
+                      <div class="mt-3 space-y-2 rounded-xl bg-surface p-3">
+                        <input
+                          type="text"
+                          [(ngModel)]="motivoCorreccion"
+                          placeholder="Motivo obligatorio de la corrección"
+                          class="w-full rounded-lg border border-outline-variant px-2.5 py-1.5 text-xs"
+                        />
+                        <div class="flex gap-2">
+                          <button
+                            type="button"
+                            (click)="confirmarCorreccion(tarjeta.id)"
+                            class="rounded-full bg-error px-3 py-1 text-xs font-semibold text-on-error"
+                          >
+                            Confirmar corrección
+                          </button>
+                          <button
+                            type="button"
+                            (click)="idTarjetaCorrigiendo.set(null)"
+                            class="text-xs text-on-surface-variant"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="flex h-full min-h-[260px] items-center justify-center rounded-3xl border border-dashed border-outline-variant bg-surface-container-low/40 p-8 text-center">
+              <p class="text-sm text-on-surface-variant">
+                Selecciona una clienta a la izquierda para ver sus 4 tarjetas y registrar una atención.
+              </p>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'clientas') {
+      <div class="mt-6 grid gap-6 lg:grid-cols-12">
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6 lg:col-span-4">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Registrar nueva clienta</h2>
+          <p class="mt-1 text-xs text-on-surface-variant">
+            El sistema valida que el teléfono no esté duplicado y crea automáticamente el código y las 4 tarjetas.
+          </p>
+
+          <form (ngSubmit)="crearClienta()" class="mt-4 space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-on-surface-variant">Nombre y apellido</label>
+              <input
+                type="text"
+                [(ngModel)]="nombreNuevaClienta"
+                name="nombreNuevaClienta"
+                placeholder="Ej: Camila Rojas"
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-on-surface-variant">Teléfono (único)</label>
+              <input
+                type="text"
+                [(ngModel)]="telefonoNuevaClienta"
+                name="telefonoNuevaClienta"
+                placeholder="+56912345678"
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-on-surface-variant">Correo (opcional)</label>
+              <input
+                type="email"
+                [(ngModel)]="correoNuevaClienta"
+                name="correoNuevaClienta"
+                placeholder="camila@correo.cl"
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              class="w-full rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary"
+            >
+              Crear clienta
+            </button>
+          </form>
+        </div>
+
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6 lg:col-span-8">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Directorio de clientas</h2>
+          <div class="mt-4 space-y-2.5">
+            @for (cli of tienda.clientas(); track cli.id) {
+              <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container-low/60 p-4 text-xs">
+                <div>
+                  <p class="text-sm font-semibold text-on-surface">
+                    {{ cli.nombreCompleto }} <span class="text-primary">({{ cli.codigo }})</span>
+                  </p>
+                  <p class="text-on-surface-variant">
+                    {{ cli.telefono }} @if (cli.correo) { · {{ cli.correo }} } · QR: {{ cli.tokenQr }}
+                  </p>
+                </div>
+                <div class="flex gap-2">
+                  <button
+                    type="button"
+                    (click)="seleccionarClienta(cli)"
+                    class="rounded-full border border-outline-variant bg-surface px-3 py-1.5 font-medium text-on-surface-variant hover:bg-surface-container"
+                  >
+                    Consentimientos
+                  </button>
+                  <button
+                    type="button"
+                    (click)="regenerarQr(cli.id)"
+                    class="rounded-full border border-outline-variant bg-surface px-3 py-1.5 font-medium text-on-surface-variant hover:bg-surface-container"
+                  >
+                    Regenerar QR
+                  </button>
+                  <button
+                    type="button"
+                    (click)="irARegistrarVisita(cli)"
+                    class="rounded-full bg-primary px-3 py-1.5 font-semibold text-on-primary"
+                  >
+                    Registrar visita
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          @if (clientaSeleccionada(); as cliSel) {
+            <div class="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-container-low/40 p-4">
+              <p class="text-sm font-semibold text-on-surface">
+                Consentimientos de {{ cliSel.nombreCompleto }}
+              </p>
+              <p class="mt-0.5 text-xs text-on-surface-variant">
+                Cada cambio queda registrado con fecha. Ali puede otorgar o retirar permisos en nombre de la clienta.
+              </p>
+              <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                @for (finalidad of finalidadesAdmin; track finalidad.id) {
+                  <div class="flex items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2 text-xs">
+                    <div>
+                      <p class="font-medium text-on-surface">{{ finalidad.titulo }}</p>
+                      <p class="text-[11px] text-on-surface-variant">
+                        @if (tienda.consentimientoVigente(cliSel.id, finalidad.id) === null) {
+                          Sin registro
+                        } @else if (tienda.consentimientoVigente(cliSel.id, finalidad.id)) {
+                          Otorgado
+                        } @else {
+                          Retirado
+                        }
+                      </p>
+                    </div>
+                    @if (tienda.consentimientoVigente(cliSel.id, finalidad.id) === true) {
+                      <button type="button" (click)="otorgarConsentimiento(finalidad.id, false)" class="rounded-full border border-outline-variant px-2.5 py-1 font-medium text-on-surface-variant">
+                        Retirar
+                      </button>
+                    } @else {
+                      <button type="button" (click)="otorgarConsentimiento(finalidad.id, true)" class="rounded-full bg-primary px-2.5 py-1 font-semibold text-on-primary">
+                        Otorgar
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'agenda') {
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Horario semanal</h2>
+          <p class="mt-1 text-xs text-on-surface-variant">
+            Define los días abiertos. Solo se aceptan reservas dentro de estos rangos y fuera de las fechas bloqueadas.
+          </p>
+          <div class="mt-4 space-y-2">
+            @for (horario of tienda.horarios(); track horario.diaSemana) {
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-low/60 px-4 py-3 text-xs">
+                <div>
+                  <p class="text-sm font-semibold text-on-surface">{{ diasSemana[horario.diaSemana] }}</p>
+                  <p class="text-on-surface-variant">
+                    @if (horario.estaAbierto) {
+                      {{ horario.abreALas }} — {{ horario.cierraALas }}
+                    } @else {
+                      Cerrado
+                    }
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  (click)="tienda.alternarDiaAtencion(horario.diaSemana)"
+                  [class]="horario.estaAbierto ? 'rounded-full bg-primary px-3 py-1.5 font-semibold text-on-primary' : 'rounded-full bg-surface-container px-3 py-1.5 font-semibold text-on-surface-variant'"
+                >
+                  {{ horario.estaAbierto ? 'Abierto' : 'Cerrado' }}
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Fechas bloqueadas</h2>
+          <p class="mt-1 text-xs text-on-surface-variant">Vacaciones, feriados o ausencias puntuales.</p>
+
+          <div class="mt-3 space-y-2">
+            <input type="datetime-local" [(ngModel)]="bloqueoDesde" class="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-xs" />
+            <input type="datetime-local" [(ngModel)]="bloqueoHasta" class="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-xs" />
+            <input type="text" [(ngModel)]="motivoBloqueo" placeholder="Motivo (opcional)" class="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-xs" />
+            <button type="button" (click)="guardarBloqueo()" class="w-full rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary">
+              Bloquear fechas
+            </button>
+          </div>
+
+          <div class="mt-4 space-y-2">
+            @for (bloqueo of tienda.fechasBloqueadas(); track bloqueo.id) {
+              <div class="flex items-center justify-between gap-2 rounded-2xl bg-surface-container-low/60 px-4 py-2.5 text-xs">
+                <div>
+                  <p class="font-semibold text-on-surface">{{ bloqueo.motivo || 'Bloqueo de agenda' }}</p>
+                  <p class="text-on-surface-variant">{{ formatearFechaHora(bloqueo.comienzaEn) }} — {{ formatearFechaHora(bloqueo.terminaEn) }}</p>
+                </div>
+                <button type="button" (click)="eliminarBloqueo(bloqueo.id)" class="rounded-full border border-outline-variant px-3 py-1 font-medium text-on-surface-variant">Quitar</button>
+              </div>
+            } @empty {
+              <p class="text-xs text-on-surface-variant">No hay bloqueos registrados.</p>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'tarjetas') {
+      <div class="mt-6 grid gap-6 md:grid-cols-2">
+        @for (prog of tienda.programas(); track prog.idEspecialidad) {
+          <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+            <span class="text-xs font-semibold text-primary">Código: -{{ prog.sufijoCodigo }}</span>
+            <h2 class="mt-1 font-serif text-2xl font-medium text-on-surface">{{ prog.nombre }}</h2>
+            <p class="text-xs text-on-surface-variant">{{ prog.subtitulo }}</p>
+
+            <div class="mt-4 space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-on-surface-variant">Visitas requeridas</label>
+                <input
+                  type="number"
+                  min="2"
+                  max="12"
+                  [ngModel]="prog.visitasRequeridas"
+                  (ngModelChange)="actualizarVisitasPrograma(prog.idEspecialidad, $event)"
+                  class="mt-1 w-28 rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-on-surface-variant">Recompensa al completar</label>
+                <input
+                  type="text"
+                  [ngModel]="prog.tituloRecompensa"
+                  (ngModelChange)="actualizarRecompensaPrograma(prog.idEspecialidad, $event)"
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @if (pestanaActiva() === 'regalos') {
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Recompensas disponibles para regalar</h2>
+          <p class="mt-1 text-xs text-on-surface-variant">
+            Solo una recompensa pendiente puede regalarse. Al regalarla se cierra el ciclo y se genera un código propio.
+          </p>
+          <div class="mt-4 space-y-2">
+            @for (tarjeta of tarjetasPendientesPremio(); track tarjeta.id) {
+              <div class="rounded-2xl bg-surface-container-low/60 p-3.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p class="font-semibold text-on-surface">{{ obtenerNombreClienta(tarjeta.idClienta) }} · {{ tarjeta.codigoTarjeta }}</p>
+                    <p class="text-primary">{{ tarjeta.tituloRecompensa }}</p>
+                  </div>
+                  <button type="button" (click)="abrirRegalo(tarjeta.id)" class="rounded-full bg-primary px-3 py-1.5 font-semibold text-on-primary">Regalar</button>
+                </div>
+
+                @if (tarjetaRegalando() === tarjeta.id) {
+                  <div class="mt-2 space-y-2 rounded-xl bg-surface p-3">
+                    <input type="text" [(ngModel)]="destinatariaRegalo" placeholder="Nombre de la destinataria" class="w-full rounded-lg border border-outline-variant px-2.5 py-1.5 text-xs" />
+                    <input type="text" [(ngModel)]="notaRegalo" placeholder="Nota de autorización (opcional)" class="w-full rounded-lg border border-outline-variant px-2.5 py-1.5 text-xs" />
+                    <div class="flex gap-2">
+                      <button type="button" (click)="confirmarRegalo()" class="rounded-full bg-primary px-3 py-1 font-semibold text-on-primary">Generar código</button>
+                      <button type="button" (click)="tarjetaRegalando.set(null)" class="text-xs text-on-surface-variant">Cancelar</button>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p class="text-sm text-on-surface-variant">No hay recompensas listas para regalar.</p>
+            }
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Regalos emitidos</h2>
+          <input type="text" [(ngModel)]="nombrePersonaCanje" placeholder="Nombre de quien canjea (opcional)" class="mt-3 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-xs" />
+          <div class="mt-3 space-y-2">
+            @for (regalo of regalosOrdenados(); track regalo.id) {
+              <div class="rounded-2xl bg-surface-container-low/60 p-3.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p class="font-semibold text-on-surface">{{ regalo.codigo }}</p>
+                    <p class="text-on-surface-variant">
+                      Regala: {{ obtenerNombreClienta(regalo.idClientaRegaladora) }}
+                      @if (regalo.nombreDestinataria) { · Para: {{ regalo.nombreDestinataria }} }
+                    </p>
+                    <p class="text-on-surface-variant">Vence: {{ formatearFechaHora(regalo.venceEn) }}</p>
+                  </div>
+                  <span [class]="claseRegalo(regalo.estado)">{{ etiquetaRegalo(regalo.estado) }}</span>
+                </div>
+                @if (regalo.estado === 'gift_pending') {
+                  <div class="mt-2 flex gap-2">
+                    <button type="button" (click)="canjearRegalo(regalo.id)" class="rounded-full bg-primary px-3 py-1 font-semibold text-on-primary">Canjear</button>
+                    <button type="button" (click)="cancelarRegalo(regalo.id)" class="rounded-full border border-outline-variant px-3 py-1 font-medium text-on-surface-variant">Cancelar</button>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p class="text-sm text-on-surface-variant">No hay regalos emitidos.</p>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'contenidos') {
+      <div class="mt-6 space-y-8">
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-serif text-2xl font-medium text-on-surface">Servicios del catálogo</h2>
+            <button
+              type="button"
+              (click)="abrirFormularioNuevoServicio()"
+              class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary"
+            >
+              + Agregar servicio
+            </button>
+          </div>
+
+          @if (servicioEditando(); as formSrv) {
+            <div class="mt-4 grid gap-3 rounded-2xl bg-surface-container-low p-4 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-on-surface-variant">Nombre del servicio</label>
+                <input type="text" [(ngModel)]="formSrv.nombre" placeholder="Ej: Perfilado y laminado de cejas" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-on-surface-variant">Categoría del catálogo</label>
+                <select [(ngModel)]="formSrv.categoria" (ngModelChange)="sincronizarEspecialidadServicio(formSrv)" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm">
+                  @for (cat of tienda.categoriasCatalogo(); track cat.id) {
+                    <option [value]="cat.id">{{ cat.etiqueta }}</option>
+                  }
+                  <option value="__nueva__">+ Escribir categoría nueva (ej: Cejas)...</option>
+                </select>
+                @if (formSrv.categoria === '__nueva__') {
+                  <input
+                    type="text"
+                    [(ngModel)]="categoriaNuevaTexto"
+                    placeholder="Nombre de la nueva categoría (ej: Cejas)"
+                    class="mt-2 w-full rounded-xl border border-primary/50 bg-surface px-3 py-2 text-sm"
+                  />
+                }
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-on-surface-variant">Tarjeta de fidelización que acumula</label>
+                <select [(ngModel)]="formSrv.especialidadFidelizacion" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm">
+                  <option value="unas">Tarjeta Uñas</option>
+                  <option value="faciales">Tarjeta Tratamientos Faciales</option>
+                  <option value="masajes">Tarjeta Masajes</option>
+                  <option value="belleza">Tarjeta Belleza (Maquillaje, Pestañas, Cejas)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-on-surface-variant">Duración (minutos)</label>
+                <input type="number" min="10" step="5" [(ngModel)]="duracionMinutosInput" placeholder="Ej: 60" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-on-surface-variant">Precio (CLP, puntos automáticos)</label>
+                <div class="mt-1 flex items-center gap-2">
+                  <div class="relative flex-1">
+                    <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-on-surface-variant">$</span>
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      [ngModel]="precioInput"
+                      (ngModelChange)="alEscribirPrecio($event)"
+                      placeholder="25.000"
+                      class="w-full rounded-xl border border-outline-variant bg-surface py-2 pr-3 pl-7 text-sm"
+                    />
+                  </div>
+                  <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-outline-variant bg-surface px-3 py-2 text-xs font-medium text-on-surface">
+                    <input type="checkbox" [(ngModel)]="precioAproximado" class="rounded text-primary" />
+                    <span>Aprox.</span>
+                  </label>
+                </div>
+              </div>
+
+              <textarea [(ngModel)]="formSrv.descripcionCorta" rows="2" placeholder="Descripción breve del servicio" class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm sm:col-span-2"></textarea>
+              <div class="flex gap-2 sm:col-span-2">
+                <button type="button" (click)="guardarFormularioServicio()" class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary">Guardar servicio</button>
+                <button type="button" (click)="servicioEditando.set(null)" class="rounded-full px-4 py-2 text-xs text-on-surface-variant">Cancelar</button>
+              </div>
+            </div>
+          }
+
+          <div class="mt-4 space-y-2">
+            @for (srv of tienda.servicios(); track srv.id) {
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-low/50 px-4 py-3 text-xs">
+                <div>
+                  <p class="text-sm font-semibold text-on-surface">
+                    {{ srv.nombre }}
+                    @if (!srv.activo) { <span class="text-error">(Oculto)</span> }
+                  </p>
+                  <p class="text-on-surface-variant">
+                    {{ tienda.obtenerEtiquetaCategoria(srv.categoria) }} · {{ srv.duracionTexto }} · {{ srv.precioTexto }}
+                  </p>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" (click)="editarServicio(srv)" class="rounded-full border border-outline-variant bg-surface px-3 py-1 font-medium">Editar</button>
+                  <button type="button" (click)="tienda.alternarVisibilidadServicio(srv.id)" class="rounded-full bg-surface-container px-3 py-1 font-medium">
+                    {{ srv.activo ? 'Ocultar' : 'Mostrar' }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+          <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+            <h2 class="font-serif text-xl font-medium text-on-surface">Promociones</h2>
+            <div class="mt-4 space-y-2.5">
+              @for (p of tienda.promociones(); track p.id) {
+                <div class="flex items-center justify-between gap-2 rounded-2xl bg-surface-container-low/60 p-3.5 text-xs">
+                  <div>
+                    <p class="font-semibold text-on-surface">{{ p.titulo }}</p>
+                    <p class="text-on-surface-variant">{{ p.precioPromoTexto }}</p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="tienda.alternarPromocion(p.id)"
+                    class="rounded-full px-3 py-1 font-semibold"
+                    [class]="p.activa ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'"
+                  >
+                    {{ p.activa ? 'Activa' : 'Inactiva' }}
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+            <h2 class="font-serif text-xl font-medium text-on-surface">Testimonios autorizados</h2>
+            <div class="mt-4 space-y-2.5">
+              @for (t of tienda.testimonios(); track t.id) {
+                <div class="flex items-center justify-between gap-2 rounded-2xl bg-surface-container-low/60 p-3.5 text-xs">
+                  <div>
+                    <p class="font-semibold text-on-surface">{{ t.nombreClienta }}</p>
+                    <p class="line-clamp-1 text-on-surface-variant">{{ t.comentario }}</p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="tienda.alternarAutorizacionTestimonio(t.id)"
+                    class="rounded-full px-3 py-1 font-semibold"
+                    [class]="t.autorizado ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'"
+                  >
+                    {{ t.autorizado ? 'Visible' : 'Oculto' }}
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Promociones</h2>
+          <p class="mt-1 text-xs text-on-surface-variant">
+            Crea, edita, pausa o elimina las promociones visibles en la web.
+          </p>
+
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              [(ngModel)]="promoTitulo"
+              placeholder="Título (ej. Pack Glow Facial)"
+              class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              [(ngModel)]="promoEtiqueta"
+              placeholder="Etiqueta (ej. Destacada)"
+              class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+            />
+            <textarea
+              [(ngModel)]="promoDescripcion"
+              rows="2"
+              placeholder="Descripción breve de la promoción..."
+              class="sm:col-span-2 rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+            ></textarea>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              (click)="guardarPromocion()"
+              class="rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary hover:bg-primary/90"
+            >
+              {{ promoEditandoId ? 'Actualizar promoción' : 'Crear promoción' }}
+            </button>
+            @if (promoEditandoId) {
+              <button
+                type="button"
+                (click)="limpiarFormPromocion()"
+                class="rounded-full border border-outline-variant px-4 py-2 text-xs font-medium text-on-surface-variant"
+              >
+                Cancelar edición
+              </button>
+            }
+          </div>
+
+          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+            @for (promo of tienda.promociones(); track promo.id) {
+              <div class="flex flex-col justify-between rounded-2xl border border-outline-variant/40 bg-surface p-4 text-xs">
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="rounded-full bg-primary-container/50 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                      {{ promo.etiqueta }}
+                    </span>
+                    <span class="text-[11px]" [class]="promo.activa ? 'text-primary font-semibold' : 'text-on-surface-variant'">
+                      {{ promo.activa ? 'Activa' : 'Pausada' }}
+                    </span>
+                  </div>
+                  <p class="mt-2 text-sm font-semibold text-on-surface">{{ promo.titulo }}</p>
+                  <p class="text-on-surface-variant">{{ promo.descripcion }}</p>
+                </div>
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    (click)="editarPromocion(promo)"
+                    class="rounded-full border border-outline-variant px-3 py-1 font-medium hover:bg-surface-container-low"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    (click)="alternarPromocion(promo.id)"
+                    class="rounded-full border border-outline-variant px-3 py-1 font-medium hover:bg-surface-container-low"
+                  >
+                    {{ promo.activa ? 'Pausar' : 'Activar' }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="eliminarPromocion(promo.id)"
+                    class="rounded-full border border-error/40 px-3 py-1 font-medium text-error hover:bg-error-container/30"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'configuracion') {
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Datos del negocio</h2>
+          <div class="mt-4 space-y-3 text-xs">
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Nombre del negocio</span>
+              <input type="text" [(ngModel)]="formConfig.nombreNegocio" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+            </label>
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">WhatsApp (formato internacional)</span>
+              <input type="text" [(ngModel)]="formConfig.telefonoWhatsapp" placeholder="56912345678" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+            </label>
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Correo de contacto</span>
+              <input type="email" [(ngModel)]="formConfig.correoContacto" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+            </label>
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Reglas de reserva y fidelización</h2>
+          <div class="mt-4 space-y-3 text-xs">
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Abono requerido (CLP)</span>
+              <input type="number" min="0" [(ngModel)]="formConfig.abonoRequeridoClp" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+            </label>
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Vigencia de recompensas y regalos (días)</span>
+              <input type="number" min="1" [(ngModel)]="formConfig.diasVigenciaRecompensa" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+            </label>
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Horas mínimas para cancelar sin penalización</span>
+              <input type="number" min="0" [(ngModel)]="formConfig.horasMinimasCancelacion" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+            </label>
+            <button type="button" (click)="guardarConfiguracion()" class="w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">
+              Guardar configuración
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6 lg:col-span-2">
+          <h2 class="font-serif text-xl font-medium text-on-surface">Datos de transferencia</h2>
+          <p class="mt-1 text-xs text-on-surface-variant">
+            Se muestran a la clienta al momento de registrar un abono. Reemplaza los valores de ejemplo antes de producción.
+          </p>
+          <div class="mt-4 grid gap-3 text-xs sm:grid-cols-2">
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Banco</span>
+              <input
+                type="text"
+                [(ngModel)]="tienda.configuracionApp().datosTransferencia.banco"
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+              />
+            </label>
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Número de cuenta</span>
+              <input
+                type="text"
+                [(ngModel)]="tienda.configuracionApp().datosTransferencia.cuenta"
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+              />
+            </label>
+            <label class="block">
+              <span class="font-semibold text-on-surface-variant">Titular</span>
+              <input
+                type="text"
+                [(ngModel)]="tienda.configuracionApp().datosTransferencia.titular"
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+              />
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="font-semibold text-on-surface-variant">RUT</span>
+              <input
+                type="text"
+                [(ngModel)]="tienda.configuracionApp().datosTransferencia.rut"
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            (click)="guardarDatosTransferencia()"
+            class="mt-4 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary hover:bg-primary/90"
+          >
+            Guardar cuenta bancaria
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (pestanaActiva() === 'auditoria') {
+      <div class="mt-6 rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+        <h2 class="font-serif text-2xl font-medium text-on-surface">Historial de actividad</h2>
+        <p class="mt-1 text-xs text-on-surface-variant">
+          Registro de altas de clientas, atenciones confirmadas, correcciones de sellos y entregas de recompensas.
+        </p>
+        <div class="mt-4 space-y-2">
+          @for (log of tienda.registros(); track log.id) {
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-low/50 px-4 py-3 text-xs">
+              <div>
+                <span class="font-semibold text-primary">{{ log.accion }}</span>
+                <span class="mx-1.5 text-outline">·</span>
+                <span class="text-on-surface">{{ log.detalle }}</span>
+              </div>
+              <span class="text-on-surface-variant">{{ log.autor }} · {{ log.fechaHora.slice(0, 16).replace('T', ' ') }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</section>

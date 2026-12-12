@@ -1,0 +1,76 @@
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  NgZone,
+  OnDestroy,
+  inject,
+} from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { BarraNavegacion } from './barra-navegacion/barra-navegacion';
+import { BotonWhatsapp } from './boton-whatsapp/boton-whatsapp';
+import { PantallaEntrada } from './pantalla-entrada/pantalla-entrada';
+import { PiePagina } from './pie-pagina/pie-pagina';
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, BarraNavegacion, PiePagina, BotonWhatsapp, PantallaEntrada],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App implements AfterViewInit, OnDestroy {
+  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly zone = inject(NgZone);
+
+  private observer?: IntersectionObserver;
+  private mutation?: MutationObserver;
+  private main?: HTMLElement;
+
+  ngAfterViewInit(): void {
+    this.main = this.host.nativeElement.querySelector('main') ?? undefined;
+    if (!this.main) return;
+
+    const sinMovimiento =
+      !('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!sinMovimiento) {
+      this.observer = new IntersectionObserver(
+        (entradas, obs) => {
+          for (const entrada of entradas) {
+            if (!entrada.isIntersecting) continue;
+            entrada.target.classList.add('is-revealed');
+            obs.unobserve(entrada.target);
+          }
+        },
+        { threshold: 0.08, rootMargin: '0px 0px -48px 0px' }
+      );
+    }
+
+    const preparar = () => {
+      const secciones = this.main?.querySelectorAll<HTMLElement>('section');
+      secciones?.forEach((seccion) => {
+        if (seccion.dataset['revealListo'] === 'si') return;
+        seccion.dataset['revealListo'] = 'si';
+
+        if (sinMovimiento) {
+          seccion.classList.add('is-revealed');
+          return;
+        }
+        seccion.classList.add('reveal-init');
+        this.observer?.observe(seccion);
+      });
+    };
+
+    this.zone.runOutsideAngular(() => {
+      preparar();
+      this.mutation = new MutationObserver(() => preparar());
+      this.mutation.observe(this.main!, { childList: true, subtree: true });
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.observer?.disconnect();
+    this.mutation?.disconnect();
+  }
+}

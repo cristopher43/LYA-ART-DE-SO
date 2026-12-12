@@ -1,0 +1,142 @@
+<section class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+  <div class="max-w-2xl">
+    <span class="inline-block rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-primary">
+      Experiencias reales
+    </span>
+    <h1 class="mt-3 font-serif text-3xl font-medium text-on-surface sm:text-4xl">
+      Opiniones de clientas
+    </h1>
+    <p class="mt-2 text-sm text-on-surface-variant sm:text-base">
+      Testimonios publicados únicamente con autorización. Los ejemplos marcados como provisionales serán reemplazados por opiniones reales verificadas.
+    </p>
+  </div>
+
+  <!-- Formulario para dejar una opinión -->
+  <div class="mt-8 rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6 shadow-xs">
+    <h2 class="font-serif text-xl font-medium text-on-surface">
+      Déjanos tu opinión
+    </h2>
+    <p class="mt-1 text-xs text-on-surface-variant">
+      Cuéntanos cómo fue tu experiencia en el estudio.
+    </p>
+
+    <form (ngSubmit)="enviarOpinion()" class="mt-4 grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="op-nombre" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          Tu nombre
+        </label>
+        <input
+          id="op-nombre"
+          type="text"
+          [(ngModel)]="nombreClienta"
+          name="nombreClienta"
+          placeholder="Ej. Camila Rojas"
+          class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+        />
+      </div>
+
+      <div>
+        <label for="op-servicio" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          Servicio realizado
+        </label>
+        <input
+          id="op-servicio"
+          type="text"
+          [(ngModel)]="servicioTexto"
+          name="servicioTexto"
+          placeholder="Ej. Limpieza facial profunda"
+          class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+        />
+      </div>
+
+      <div class="sm:col-span-2">
+        <span class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          Calificación
+        </span>
+        <div class="mt-1.5 flex items-center gap-1">
+          @for (estrella of [1, 2, 3, 4, 5]; track estrella) {
+            <button
+              type="button"
+              (click)="calificacion = estrella"
+              class="rounded-lg p-1 transition hover:bg-surface-container-low"
+              [attr.aria-label]="estrella + ' estrellas'"
+            >
+              <span
+                class="material-symbols-filled text-[24px]"
+                [class]="estrella <= calificacion ? 'text-primary' : 'text-outline-variant'"
+              >
+                {{ estrella <= calificacion ? 'star' : 'star_border' }}
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="sm:col-span-2">
+        <label for="op-comentario" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          Tu comentario
+        </label>
+        <textarea
+          id="op-comentario"
+          [(ngModel)]="comentario"
+          name="comentario"
+          rows="3"
+          placeholder="Escribe aquí tu experiencia..."
+          class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+        ></textarea>
+      </div>
+
+      @if (mensajeEstado()) {
+        <div
+          class="sm:col-span-2 rounded-xl px-4 py-2.5 text-xs font-medium"
+          [class]="
+            estadoExito()
+              ? 'bg-secondary-container/70 text-on-secondary-container'
+              : 'bg-error-container text-on-error-container'
+          "
+        >
+          {{ mensajeEstado() }}
+        </div>
+      }
+
+      <div class="sm:col-span-2">
+        <button
+          type="submit"
+          class="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary/90"
+        >
+          Publicar opinión
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    @for (item of tienda.testimoniosAutorizados(); track item.id) {
+      <article class="flex flex-col justify-between rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-6 shadow-xs">
+        <div>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-0.5 text-primary">
+              @for (s of [1,2,3,4,5]; track s) {
+                <span class="material-symbols-filled text-[16px]">
+                  {{ s <= item.calificacion ? 'star' : 'star_border' }}
+                </span>
+              }
+            </div>
+            @if (item.provisional) {
+              <span class="rounded-full bg-surface-container px-2.5 py-0.5 text-[10px] font-medium text-on-surface-variant">
+                Ejemplo provisional
+              </span>
+            }
+          </div>
+          <p class="mt-4 text-sm italic leading-relaxed text-on-surface-variant">
+            “{{ item.comentario }}”
+          </p>
+        </div>
+        <div class="mt-5 border-t border-outline-variant/30 pt-3">
+          <p class="text-sm font-semibold text-on-surface">{{ item.nombreClienta }}</p>
+          <p class="text-xs text-primary">{{ item.servicioTexto }}</p>
+        </div>
+      </article>
+    }
+  </div>
+</section>

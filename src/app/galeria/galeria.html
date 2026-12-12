@@ -1,0 +1,90 @@
+<section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+  <div class="max-w-2xl">
+    <span class="inline-block rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-primary">
+      Portafolio
+    </span>
+    <h1 class="mt-3 font-serif text-3xl font-medium text-on-surface sm:text-4xl">
+      Galería de trabajos
+    </h1>
+    <p class="mt-2 text-sm text-on-surface-variant sm:text-base">
+      Resultados reales publicados con autorización de cada clienta. Toca cualquier fotografía para ampliarla.
+    </p>
+  </div>
+
+  <div class="mt-7 flex flex-wrap gap-2">
+    <button
+      type="button"
+      (click)="categoriaSeleccionada.set('todas')"
+      [class]="categoriaSeleccionada() === 'todas' ? claseChipActivo : claseChipInactivo"
+    >
+      Todas
+    </button>
+    @for (cat of categorias; track cat.id) {
+      <button
+        type="button"
+        (click)="categoriaSeleccionada.set(cat.id)"
+        [class]="categoriaSeleccionada() === cat.id ? claseChipActivo : claseChipInactivo"
+      >
+        {{ cat.etiqueta }}
+      </button>
+    }
+  </div>
+
+  <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    @for (item of galeriaFiltrada(); track item.id) {
+      <button
+        type="button"
+        (click)="imagenAmpliada.set(item)"
+        class="group relative overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest text-left shadow-xs"
+      >
+        <img
+          [src]="item.imagenUrl"
+          [alt]="item.titulo"
+          class="aspect-square w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+        <div class="p-3">
+          <span class="text-[11px] font-semibold text-primary">
+            {{ tienda.obtenerEtiquetaCategoria(item.categoria) }}
+          </span>
+          <p class="mt-0.5 truncate text-xs font-medium text-on-surface">{{ item.titulo }}</p>
+        </div>
+      </button>
+    }
+  </div>
+
+  @if (imagenAmpliada(); as seleccionada) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/80 p-4 backdrop-blur-xs"
+      (click)="imagenAmpliada.set(null)"
+    >
+      <div
+        class="relative max-w-2xl overflow-hidden rounded-3xl bg-surface-container-lowest shadow-xl"
+        (click)="$event.stopPropagation()"
+      >
+        <button
+          type="button"
+          (click)="imagenAmpliada.set(null)"
+          class="absolute top-3 right-3 rounded-full bg-surface/90 p-2 text-on-surface shadow-sm hover:bg-surface"
+          aria-label="Cerrar vista ampliada"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+        <img [src]="seleccionada.imagenUrl" [alt]="seleccionada.titulo" class="max-h-[75vh] w-full object-contain" />
+        <div class="flex items-center justify-between gap-4 p-4">
+          <div>
+            <p class="text-xs font-semibold text-primary">{{ tienda.obtenerEtiquetaCategoria(seleccionada.categoria) }}</p>
+            <p class="font-serif text-lg text-on-surface">{{ seleccionada.titulo }}</p>
+          </div>
+          <a
+            [href]="tienda.generarWhatsappServicio(seleccionada.titulo)"
+            target="_blank"
+            rel="noopener"
+            class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary"
+          >
+            Consultar
+          </a>
+        </div>
+      </div>
+    </div>
+  }
+</section>

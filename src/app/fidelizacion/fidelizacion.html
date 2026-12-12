@@ -1,0 +1,343 @@
+<section class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+  @if (!tienda.clientaActiva()) {
+    <div class="mx-auto max-w-md rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-7 shadow-xs sm:p-9">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-primary">
+        <span class="material-symbols-outlined text-[16px]">loyalty</span>
+        Club de Clientas Ali
+      </span>
+      <h1 class="mt-4 font-serif text-3xl font-medium text-on-surface">
+        Consulta tus tarjetas de fidelización
+      </h1>
+      <p class="mt-2 text-sm text-on-surface-variant">
+        Ingresa con tu correo electrónico (Gmail) o tu número de teléfono registrado, o crea tu cuenta gratis para empezar a acumular sellos.
+      </p>
+
+      <div class="mt-5 flex gap-2 rounded-full bg-surface-container-low p-1">
+        <button
+          type="button"
+          (click)="modoAcceso.set('ingresar'); mensajeError.set('')"
+          class="flex-1 rounded-full py-2 text-xs font-semibold transition"
+          [class]="modoAcceso() === 'ingresar' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'"
+        >
+          Ya tengo cuenta
+        </button>
+        <button
+          type="button"
+          (click)="modoAcceso.set('registrar'); mensajeError.set('')"
+          class="flex-1 rounded-full py-2 text-xs font-semibold transition"
+          [class]="modoAcceso() === 'registrar' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'"
+        >
+          Soy nueva
+        </button>
+      </div>
+
+      @if (modoAcceso() === 'ingresar') {
+        <form (ngSubmit)="ingresar()" class="mt-5 space-y-4">
+          <div>
+            <label for="entrada-clienta" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+              Correo electrónico o teléfono
+            </label>
+            <input
+              id="entrada-clienta"
+              type="text"
+              [(ngModel)]="identificador"
+              name="identificador"
+              placeholder="Ej: tu.correo@gmail.com o +56912345678"
+              class="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface px-4 py-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          @if (mensajeError()) {
+            <p class="rounded-xl bg-error-container px-3.5 py-2.5 text-xs font-medium text-on-error-container">
+              {{ mensajeError() }}
+            </p>
+          }
+
+          <button
+            type="submit"
+            class="w-full rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary/90"
+          >
+            Ver mis tarjetas
+          </button>
+        </form>
+      } @else {
+        <form (ngSubmit)="registrarme()" class="mt-5 space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Nombre y apellido</label>
+            <input
+              type="text"
+              [(ngModel)]="nombreNuevo"
+              name="nombreNuevo"
+              placeholder="Ej: Camila Rojas"
+              class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-4 py-2.5 text-sm text-on-surface outline-none focus:border-primary"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Teléfono</label>
+            <input
+              type="tel"
+              [(ngModel)]="telefonoNuevo"
+              name="telefonoNuevo"
+              placeholder="Ej: +56912345678"
+              class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-4 py-2.5 text-sm text-on-surface outline-none focus:border-primary"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Correo electrónico (Gmail)</label>
+            <input
+              type="email"
+              [(ngModel)]="correoNuevo"
+              name="correoNuevo"
+              placeholder="Ej: camila@gmail.com"
+              class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-4 py-2.5 text-sm text-on-surface outline-none focus:border-primary"
+            />
+          </div>
+
+          @if (mensajeError()) {
+            <p class="rounded-xl bg-error-container px-3.5 py-2.5 text-xs font-medium text-on-error-container">
+              {{ mensajeError() }}
+            </p>
+          }
+
+          <button
+            type="submit"
+            class="w-full rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary/90"
+          >
+            Registrarme y ver mis tarjetas
+          </button>
+        </form>
+      }
+
+      <p class="mt-6 border-t border-outline-variant/40 pt-5 text-xs leading-relaxed text-on-surface-variant">
+        También puedes revisar tus reservas y pagos en
+        <a routerLink="/ingresar" class="font-semibold text-primary underline-offset-2 hover:underline">mi cuenta</a>.
+      </p>
+    </div>
+  } @else {
+    @if (tienda.clientaActiva(); as clienta) {
+      <div class="grid gap-6 rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6 shadow-xs lg:grid-cols-12 lg:items-center lg:p-8">
+        <div class="space-y-2 lg:col-span-8">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-on-primary">
+              {{ clienta.codigo }}
+            </span>
+            <span class="rounded-full bg-surface-container px-3 py-1 text-xs font-medium text-on-surface-variant">
+              Cuenta única verificada
+            </span>
+          </div>
+          <h1 class="font-serif text-3xl font-medium text-on-surface">
+            Hola, {{ clienta.nombreCompleto }}
+          </h1>
+          <p class="text-sm text-on-surface-variant">
+            Teléfono registrado: <strong>{{ clienta.telefono }}</strong>
+            @if (clienta.correo) {
+              · {{ clienta.correo }}
+            }
+          </p>
+          <p class="text-xs leading-relaxed text-on-surface-variant">
+            Tu tarjeta digital y tu tarjeta física impresa comparten exactamente el mismo registro oficial. Los sellos se suman únicamente cuando se confirma tu atención realizada.
+          </p>
+          <div class="pt-2">
+            <button
+              type="button"
+              (click)="tienda.cerrarSesionClienta()"
+              class="inline-flex items-center gap-1.5 rounded-full border border-outline-variant px-4 py-1.5 text-xs font-medium text-on-surface-variant hover:bg-surface-container-low"
+            >
+              <span class="material-symbols-outlined text-[16px]">logout</span>
+              Cambiar de clienta
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center rounded-2xl bg-surface-container-low p-4 text-center lg:col-span-4">
+          @if (imagenQr()) {
+            <img [src]="imagenQr()" alt="Código QR personal" class="h-36 w-36 rounded-xl bg-white p-2 shadow-xs" />
+          }
+          <p class="mt-2 text-xs font-semibold text-on-surface">Tu QR de identificación</p>
+          <p class="text-[11px] text-on-surface-variant">Token: {{ clienta.tokenQr }}</p>
+          <p class="mt-1 text-[10px] text-on-surface-variant">
+            Muéstralo en recepción al finalizar tu atención para registrar tu sello.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-8">
+        <h2 class="font-serif text-2xl font-medium text-on-surface">
+          Tus 4 tarjetas de fidelización
+        </h2>
+        <p class="mt-1 text-sm text-on-surface-variant">
+          Cada especialidad tiene su propio progreso independiente y su propia recompensa.
+        </p>
+
+        <div class="mt-6 grid gap-6 md:grid-cols-2">
+          @for (item of tarjetasActivasPorPrograma(); track item.programa.idEspecialidad) {
+            <article class="flex flex-col justify-between rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6 shadow-xs">
+              <div>
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                      {{ item.tarjeta.codigoTarjeta }} · Ciclo #{{ item.tarjeta.numeroCiclo }}
+                    </span>
+                    <h3 class="mt-1 font-serif text-2xl font-medium text-on-surface">
+                      {{ item.programa.nombre }}
+                    </h3>
+                    <p class="text-xs text-on-surface-variant">{{ item.programa.subtitulo }}</p>
+                  </div>
+                  <span [class]="claseEstado(item.tarjeta.estado)">
+                    {{ etiquetaEstado(item.tarjeta.estado) }}
+                  </span>
+                </div>
+
+                @if (item.programa.avisoCompartido) {
+                  <p class="mt-3 rounded-xl bg-surface-container-low px-3 py-2 text-[11px] text-on-surface-variant">
+                    {{ item.programa.avisoCompartido }}
+                  </p>
+                }
+
+                <div class="mt-5 rounded-2xl bg-surface-container-low p-4">
+                  <div class="flex items-center justify-between text-xs font-semibold">
+                    <span class="text-on-surface">
+                      {{ item.tarjeta.sellos.length }} de {{ item.tarjeta.visitasRequeridas }} visitas realizadas
+                    </span>
+                    <span class="text-primary">
+                      @if (item.tarjeta.estado === 'reward_pending') {
+                        ¡Recompensa lista!
+                      } @else {
+                        Faltan {{ visitasFaltantes(item.tarjeta) }}
+                      }
+                    </span>
+                  </div>
+                  <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-dim">
+                    <div
+                      class="h-full rounded-full bg-primary transition-all"
+                      [style.width.%]="porcentajeProgreso(item.tarjeta)"
+                    ></div>
+                  </div>
+
+                  <div class="mt-4 grid grid-cols-6 gap-2">
+                    @for (casilla of casillasSello(item.tarjeta.visitasRequeridas); track casilla) {
+                      <div
+                        [class]="
+                          casilla < item.tarjeta.sellos.length
+                            ? 'flex aspect-square items-center justify-center rounded-xl bg-primary text-on-primary shadow-xs'
+                            : 'flex aspect-square items-center justify-center rounded-xl border border-dashed border-outline-variant bg-surface text-outline'
+                        "
+                        [title]="item.tarjeta.sellos[casilla]?.nombreServicio || 'Visita pendiente'"
+                      >
+                        <span class="material-symbols-outlined text-[18px]">
+                          {{
+                            casilla < item.tarjeta.sellos.length
+                              ? 'spa'
+                              : casilla === item.tarjeta.visitasRequeridas - 1
+                                ? 'redeem'
+                                : 'favorite_border'
+                          }}
+                        </span>
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <div class="mt-4 rounded-2xl border border-outline-variant/40 bg-surface p-4">
+                  <p class="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    <span class="material-symbols-outlined text-[16px]">redeem</span>
+                    Recompensa al completar
+                  </p>
+                  <p class="mt-1 text-sm font-medium text-on-surface">
+                    {{ item.tarjeta.tituloRecompensa }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/30 pt-4">
+                <button
+                  type="button"
+                  (click)="filtroEspecialidad.set(item.programa.idEspecialidad)"
+                  class="text-xs font-semibold text-primary hover:underline"
+                >
+                  Ver historial ({{ item.tarjeta.sellos.length }})
+                </button>
+
+                @if (item.tarjeta.estado === 'reward_pending') {
+                  <a
+                    [href]="tienda.generarEnlaceWhatsapp('Hola, completé mi tarjeta ' + item.tarjeta.codigoTarjeta + ' y quiero coordinar el canje de mi recompensa.')"
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary"
+                  >
+                    <span class="material-symbols-outlined text-[15px]">chat</span>
+                    Coordinar canje
+                  </a>
+                } @else {
+                  <a
+                    [href]="tienda.generarEnlaceWhatsapp('Hola, quiero reservar una hora para sumar en mi ' + item.programa.nombre + '.')"
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-secondary-container px-4 py-2 text-xs font-semibold text-on-secondary-container hover:bg-secondary-fixed"
+                  >
+                    Reservar visita
+                  </a>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      </div>
+
+      <div class="mt-10 rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-serif text-xl font-medium text-on-surface">
+            Historial de atenciones y ciclos anteriores
+          </h2>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              (click)="filtroEspecialidad.set('todas')"
+              class="rounded-full px-3 py-1 text-xs font-medium"
+              [class]="filtroEspecialidad() === 'todas' ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant'"
+            >
+              Todas
+            </button>
+            @for (p of tienda.programas(); track p.idEspecialidad) {
+              <button
+                type="button"
+                (click)="filtroEspecialidad.set(p.idEspecialidad)"
+                class="rounded-full px-3 py-1 text-xs font-medium"
+                [class]="filtroEspecialidad() === p.idEspecialidad ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant'"
+              >
+                {{ p.sufijoCodigo }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="mt-4 space-y-2.5">
+          @for (tarjeta of historialFiltrado(); track tarjeta.id) {
+            <div class="rounded-2xl bg-surface-container-low/60 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm font-semibold text-on-surface">
+                  {{ tarjeta.codigoTarjeta }} · Ciclo #{{ tarjeta.numeroCiclo }}
+                </p>
+                <span [class]="claseEstado(tarjeta.estado)">
+                  {{ etiquetaEstado(tarjeta.estado) }}
+                </span>
+              </div>
+              @if (tarjeta.sellos.length === 0) {
+                <p class="mt-2 text-xs text-on-surface-variant">Aún sin visitas registradas en este ciclo.</p>
+              } @else {
+                <ul class="mt-2 space-y-1.5 text-xs text-on-surface-variant">
+                  @for (sello of tarjeta.sellos; track sello.id; let idx = $index) {
+                    <li class="flex items-center justify-between rounded-xl bg-surface px-3 py-2">
+                      <span><strong>Visita #{{ idx + 1 }}:</strong> {{ sello.nombreServicio }}</span>
+                      <span>{{ sello.fecha }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</section>

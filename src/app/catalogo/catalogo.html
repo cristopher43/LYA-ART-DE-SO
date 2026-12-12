@@ -1,0 +1,86 @@
+<section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+  <div class="max-w-2xl">
+    <span class="inline-block rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-primary">
+      Cuidado personalizado
+    </span>
+    <h1 class="mt-3 font-serif text-3xl font-medium text-on-surface sm:text-4xl">
+      Catálogo de servicios
+    </h1>
+    <p class="mt-2 text-sm leading-relaxed text-on-surface-variant sm:text-base">
+      Explora nuestras 5 especialidades. Cada atención realizada suma visitas en su tarjeta de fidelización correspondiente.
+    </p>
+  </div>
+
+  <!-- Filtros por las 5 categorías del informe -->
+  <div class="mt-7 flex flex-wrap gap-2">
+    <button
+      type="button"
+      (click)="categoriaSeleccionada.set('todas')"
+      [class]="categoriaSeleccionada() === 'todas' ? claseChipActivo : claseChipInactivo"
+    >
+      Todas
+    </button>
+    @for (cat of tienda.categoriasCatalogo(); track cat.id) {
+      <button
+        type="button"
+        (click)="categoriaSeleccionada.set(cat.id)"
+        [class]="categoriaSeleccionada() === cat.id ? claseChipActivo : claseChipInactivo"
+      >
+        {{ cat.etiqueta }}
+      </button>
+    }
+  </div>
+
+  <p class="mt-4 text-xs text-on-surface-variant">
+    Nota: Maquillaje y Pestañas aparecen como categorías diferenciadas en este catálogo y comparten la tarjeta de fidelización <strong>Belleza</strong> (sujeto a confirmación definitiva de Ali). No se incluyen servicios de podología.
+  </p>
+
+  <!-- Grilla responsive -->
+  <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    @for (srv of serviciosFiltrados(); track srv.id) {
+      <article class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs transition hover:shadow-md">
+        <img [src]="srv.imagenUrl" [alt]="srv.nombre" class="aspect-[16/10] w-full object-cover" />
+        <div class="flex flex-1 flex-col p-5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="rounded-full bg-surface-container px-2.5 py-0.5 font-medium text-primary">
+              {{ tienda.obtenerEtiquetaCategoria(srv.categoria) }}
+            </span>
+            <span class="text-on-surface-variant">
+              Tarjeta: {{ tienda.obtenerProgramaPorEspecialidad(srv.especialidadFidelizacion).sufijoCodigo }}
+            </span>
+          </div>
+
+          <h2 class="mt-3 font-serif text-xl font-medium text-on-surface">{{ srv.nombre }}</h2>
+          <p class="mt-2 flex-1 text-sm leading-relaxed text-on-surface-variant">
+            {{ srv.descripcionCorta }}
+          </p>
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+            <span class="flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px]">schedule</span>
+              {{ srv.duracionTexto }}
+            </span>
+            <span class="font-semibold text-on-surface">{{ srv.precioTexto }}</span>
+          </div>
+
+          <div class="mt-4 flex gap-2 border-t border-outline-variant/30 pt-4">
+            <a
+              [routerLink]="['/servicios', srv.id]"
+              class="flex-1 rounded-full bg-primary px-4 py-2 text-center text-xs font-semibold text-on-primary transition hover:bg-primary/90"
+            >
+              Ver detalle
+            </a>
+            <a
+              [routerLink]="['/reservar']"
+              [queryParams]="{ servicio: srv.id }"
+              class="inline-flex items-center justify-center gap-1 rounded-full bg-secondary-container px-4 py-2 text-xs font-semibold text-on-secondary-container transition hover:bg-secondary-fixed"
+            >
+              <span class="material-symbols-outlined text-[15px]">calendar_month</span>
+              Reservar
+            </a>
+          </div>
+        </div>
+      </article>
+    }
+  </div>
+</section>

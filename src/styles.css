@@ -1,0 +1,270 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  /* Brand kit — Art de Soi */
+  --color-brand-ink: #4a1f2f;
+  --color-brand-deep: #a96f82;
+  --color-brand-mid: #c88d9e;
+  --color-brand-soft: #e9b9c7;
+  --color-brand-light: #fadce5;
+  --color-brand-cream: #fde6ed;
+
+  --color-surface: #fff8f8;
+  --color-surface-dim: #e6d6d9;
+  --color-surface-bright: #fff8f8;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #fdf1f4;
+  --color-surface-container: #fbe6ec;
+  --color-surface-container-high: #f6dde5;
+  --color-surface-container-highest: #f0d3dc;
+  --color-surface-variant: #f0d3dc;
+  --color-surface-tint: #a96f82;
+
+  --color-on-surface: #22191b;
+  --color-on-surface-variant: #504347;
+  --color-inverse-surface: #372e30;
+  --color-inverse-on-surface: #feedef;
+
+  --color-outline: #837377;
+  --color-outline-variant: #d5c2c6;
+
+  --color-primary: #834f60;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #c88d9e;
+  --color-on-primary-container: #4a1f2f;
+  --color-inverse-primary: #e9b9c7;
+  --color-primary-fixed: #fadce5;
+  --color-primary-fixed-dim: #e9b9c7;
+  --color-on-primary-fixed: #340d1d;
+  --color-on-primary-fixed-variant: #683849;
+
+  --color-secondary: #7b535c;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fadce5;
+  --color-on-secondary-container: #7a3f52;
+  --color-secondary-fixed: #fde6ed;
+  --color-secondary-fixed-dim: #f2c7d4;
+  --color-on-secondary-fixed: #2f121a;
+  --color-on-secondary-fixed-variant: #613c45;
+
+  --color-tertiary: #695a64;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #a2909b;
+  --color-on-tertiary-container: #362a33;
+  --color-tertiary-fixed: #f1dde9;
+  --color-tertiary-fixed-dim: #d5c1cd;
+  --color-on-tertiary-fixed: #231820;
+  --color-on-tertiary-fixed-variant: #51434c;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-background: #fff8f8;
+  --color-on-background: #22191b;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+}
+
+.material-symbols-filled {
+  font-family: 'Material Symbols Outlined';
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* ------------------------------------------------------------------ */
+/* Detalles visuales                                                   */
+/* ------------------------------------------------------------------ */
+
+::selection {
+  background: #fadce5;
+  color: #4a1f2f;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d5c2c6 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #d5c2c6;
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #a96f82;
+  background-clip: content-box;
+}
+
+:focus-visible {
+  outline: 2px solid #834f60;
+  outline-offset: 3px;
+}
+
+main > * {
+  animation: page-enter 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reveal-init {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-init.is-revealed {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* Tarjetas: elevación suave al pasar el cursor. */
+main > :not(app-panel-admin) article {
+  transition:
+    transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
+    border-color 0.35s ease;
+}
+
+main > :not(app-panel-admin) article:hover {
+  transform: translateY(-4px);
+  border-color: rgba(131, 79, 96, 0.35);
+  box-shadow: 0 22px 45px -28px rgba(131, 79, 96, 0.5);
+}
+
+/* Botones principales: pequeño realce. */
+main > :not(app-panel-admin) a[class*='bg-primary'],
+main > :not(app-panel-admin) button[class*='bg-primary'] {
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background-color 0.25s ease,
+    opacity 0.25s ease;
+}
+
+main > :not(app-panel-admin) a[class*='bg-primary']:hover,
+main > :not(app-panel-admin) button[class*='bg-primary']:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -16px rgba(131, 79, 96, 0.7);
+}
+
+/* Imágenes dentro de tarjetas recortadas: zoom sutil. */
+main > :not(app-panel-admin) article[class*='overflow-hidden'] img {
+  transition: transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+main > :not(app-panel-admin) article[class*='overflow-hidden']:hover img {
+  transform: scale(1.045);
+}
+
+/* El panel privado mantiene una estética sobria, sin animaciones de tarjeta. */
+app-panel-admin article {
+  transition: border-color 0.25s ease;
+}
+
+/* ------------------------------------------------------------------ */
+/* Marca Art de Soi                                                    */
+/* ------------------------------------------------------------------ */
+
+.brand-link .brand-mark {
+  transition:
+    transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.3s ease;
+}
+
+.brand-link:hover .brand-mark {
+  transform: rotate(-4deg) scale(1.06);
+}
+
+.brand-watermark {
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes brand-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.brand-float {
+  animation: brand-float 9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-link .brand-mark,
+  .brand-link:hover .brand-mark {
+    transition: none;
+    transform: none;
+  }
+
+  .brand-float {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main > * {
+    animation: none;
+  }
+
+  .reveal-init,
+  .reveal-init.is-revealed {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  main > :not(app-panel-admin) article,
+  main > :not(app-panel-admin) a[class*='bg-primary'],
+  main > :not(app-panel-admin) button[class*='bg-primary'],
+  main > :not(app-panel-admin) article[class*='overflow-hidden'] img {
+    transition: none;
+  }
+
+  main > :not(app-panel-admin) article:hover,
+  main > :not(app-panel-admin) a[class*='bg-primary']:hover,
+  main > :not(app-panel-admin) button[class*='bg-primary']:hover {
+    transform: none;
+  }
+
+  main > :not(app-panel-admin) article[class*='overflow-hidden']:hover img {
+    transform: none;
+  }
+}
