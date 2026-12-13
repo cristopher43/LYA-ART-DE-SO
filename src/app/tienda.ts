@@ -1606,6 +1606,12 @@ export class TiendaAli {
     this.configuracionApp.update((actual) => ({ ...actual, ...cambios }));
     this.registrarLog('Configuración actualizada', 'Se actualizaron los parámetros del negocio.', 'Administración');
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.supabase.client.rpc('guardar_configuracion_app', {
+        p_clave: 'general',
+        p_valor: this.configuracionApp(),
+      });
+    }
   }
 
   restaurarDatosDemo(): void {
@@ -1982,6 +1988,13 @@ export class TiendaAli {
     this.testimonios.update((lista) => [nuevo, ...lista]);
     this.registrarLog('Nueva opinión', `${nombre} dejó una reseña (${nuevo.calificacion}★).`, nombre);
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.supabase.client.rpc('publicar_testimonio_publico', {
+        p_nombre: nombre,
+        p_calificacion: nuevo.calificacion,
+        p_contenido: comentario,
+      });
+    }
 
     return {
       exito: true,
@@ -2030,7 +2043,24 @@ export class TiendaAli {
 
   private async cargarAdminDesdeSupabase(): Promise<void> {
     try {
-      const { data: resData } = await this.supabase.client.rpc('listar_reservas_admin');
+      const [{ data: resData }, { data: cliData }] = await Promise.all([
+        this.supabase.client.rpc('listar_reservas_admin'),
+        this.supabase.client.rpc('listar_clientas_admin'),
+      ]);
+
+      if (Array.isArray(cliData) && cliData.length > 0) {
+        const clientasDb: Clienta[] = cliData.map((c: Record<string, unknown>) => ({
+          id: String(c['id']),
+          codigo: String(c['codigo_clienta'] ?? 'ALI-WEB'),
+          nombreCompleto: String(c['nombre_completo']),
+          telefono: String(c['telefono'] ?? ''),
+          correo: c['correo'] ? String(c['correo']) : undefined,
+          fechaRegistro: String(c['creado_en'] ?? new Date().toISOString()).slice(0, 10),
+          tokenQr: String(c['hash_token_qr'] ?? c['id']),
+        }));
+        this.clientas.set(clientasDb);
+      }
+
       if (Array.isArray(resData) && resData.length > 0) {
         const reservasDb: Reserva[] = resData.map((r: Record<string, unknown>) => ({
           id: String(r['id']),
