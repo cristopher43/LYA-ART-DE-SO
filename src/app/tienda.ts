@@ -2028,6 +2028,31 @@ export class TiendaAli {
     };
   }
 
+  private async cargarAdminDesdeSupabase(): Promise<void> {
+    try {
+      const { data: resData } = await this.supabase.client.rpc('listar_reservas_admin');
+      if (Array.isArray(resData) && resData.length > 0) {
+        const reservasDb: Reserva[] = resData.map((r: Record<string, unknown>) => ({
+          id: String(r['id']),
+          idClienta: String(r['clienta_id']),
+          idServicio: String(r['servicio_id']),
+          duracionMinutosCopia: Number(r['duracion_minutos_copia'] ?? 60),
+          estado: (r['estado'] as Reserva['estado']) ?? 'requested',
+          comienzaEn: String(r['comienza_en']),
+          terminaEn: String(r['termina_en']),
+          precioListaCopia: Number(r['precio_lista_copia'] ?? 0),
+          precioAcordadoClp: Number(r['precio_acordado_clp'] ?? 0),
+          abonoRequeridoClp: Number(r['abono_requerido_clp'] ?? 10000),
+          notasClienta: r['notas_clienta'] ? String(r['notas_clienta']) : undefined,
+          creadoEn: String(r['creado_en'] ?? new Date().toISOString()),
+        }));
+        this.reservas.set(reservasDb);
+      }
+    } catch {
+      // Si la RPC aún no existe en Supabase, mantiene las reservas locales.
+    }
+  }
+
   private async sincronizarServicioSupabase(servicio: Servicio): Promise<void> {
     try {
       await this.supabase.client.rpc('guardar_servicio_admin', {
