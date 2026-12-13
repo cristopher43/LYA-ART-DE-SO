@@ -371,7 +371,7 @@ export class PanelAdmin {
       this.pestanaActiva.set('atenciones');
       this.mostrarAviso(
         true,
-        `Clienta detectada: ${encontrada.nombreCompleto}. Revisa su tarjeta y registra la atención.`
+        `Código confirmado con éxito — Clienta: ${encontrada.nombreCompleto} (${encontrada.codigo}) · Tel: ${encontrada.telefono}`
       );
       setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
       return;
@@ -421,6 +421,31 @@ export class PanelAdmin {
     if (!tel) return;
     const mensaje = `🌸 ¡Hola ${clienta?.nombreCompleto ?? ''}! Tu hora en *Art de Soi* quedó *confirmada* ✨\n\n• *Servicio:* ${servicio?.nombre ?? 'Atención en estudio'}\n• *Fecha y hora:* ${this.formatearFechaHora(reserva.comienzaEn)}\n\n¡Te esperamos! 💕`;
     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener');
+  }
+
+  subirFotoServicio(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    const form = this.servicioEditando();
+    if (!archivo || !form) return;
+
+    const lector = new FileReader();
+    lector.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxAncho = 800;
+        const escala = img.width > maxAncho ? maxAncho / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * escala);
+        canvas.height = Math.round(img.height * escala);
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        form.imagenUrl = canvas.toDataURL('image/jpeg', 0.82);
+        this.mostrarAviso(true, 'Foto cargada correctamente.');
+      };
+      img.src = String(lector.result);
+    };
+    lector.readAsDataURL(archivo);
   }
 
   guardarDatosTransferencia(): void {
