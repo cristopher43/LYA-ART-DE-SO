@@ -411,6 +411,18 @@ export class PanelAdmin {
     this.escanerQrAbierto.set(false);
   }
 
+  confirmarYAvisarWhatsapp(reservaId: string): void {
+    this.confirmarReserva(reservaId);
+    const reserva = this.tienda.reservas().find((r) => r.id === reservaId);
+    if (!reserva) return;
+    const clienta = this.tienda.clientas().find((c) => c.id === reserva.idClienta);
+    const servicio = this.tienda.servicios().find((s) => s.id === reserva.idServicio);
+    const tel = (clienta?.telefono ?? '').replace(/\D/g, '');
+    if (!tel) return;
+    const mensaje = `🌸 ¡Hola ${clienta?.nombreCompleto ?? ''}! Tu hora en *Art de Soi* quedó *confirmada* ✨\n\n• *Servicio:* ${servicio?.nombre ?? 'Atención en estudio'}\n• *Fecha y hora:* ${this.formatearFechaHora(reserva.comienzaEn)}\n\n¡Te esperamos! 💕`;
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener');
+  }
+
   guardarDatosTransferencia(): void {
     const actual = this.tienda.configuracionApp();
     this.tienda.actualizarConfiguracionApp({

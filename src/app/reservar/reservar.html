@@ -353,6 +353,15 @@
               </p>
             }
 
+            @if (servicioSeleccionado() && fecha && hora) {
+              <div class="rounded-2xl border border-primary/30 bg-primary-container/25 px-4 py-3 text-sm text-on-surface">
+                <p class="text-xs font-semibold uppercase tracking-wider text-primary">Resumen de tu hora</p>
+                <p class="mt-1 font-medium">
+                  Vas a pedir: <strong>{{ servicioSeleccionado()?.nombre }}</strong> · {{ fecha }} · <strong>{{ hora }} hrs</strong>
+                </p>
+              </div>
+            }
+
             <button type="submit" class="w-full rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary/90">
               Enviar solicitud de reserva
             </button>
