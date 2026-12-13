@@ -955,7 +955,8 @@ export class TiendaAli {
       void this.sincronizarReservaSupabase(
         servicio.id,
         reserva.comienzaEn,
-        reserva.notasClienta ?? null
+        reserva.notasClienta ?? null,
+        clienta
       );
     }
     void this.notificacion.avisarNuevaReserva({
@@ -2092,16 +2093,30 @@ export class TiendaAli {
   private async sincronizarReservaSupabase(
     servicioId: string,
     comienzaEn: string,
-    notasClienta: string | null
+    notasClienta: string | null,
+    clienta?: Clienta
   ): Promise<void> {
     try {
       const { data } = await this.supabase.client.auth.getSession();
-      if (!data.session?.user) return;
-      await this.supabase.client.rpc('solicitar_reserva_clienta', {
-        p_servicio_id: servicioId,
-        p_comienza_en: comienzaEn,
-        p_notas_clienta: notasClienta,
-      });
+      if (data.session?.user) {
+        await this.supabase.client.rpc('solicitar_reserva_clienta', {
+          p_servicio_id: servicioId,
+          p_comienza_en: comienzaEn,
+          p_notas_clienta: notasClienta,
+        });
+        return;
+      }
+
+      if (clienta) {
+        await this.supabase.client.rpc('solicitar_reserva_rapida', {
+          p_nombre: clienta.nombreCompleto,
+          p_telefono: clienta.telefono,
+          p_correo: clienta.correo ?? null,
+          p_servicio_id: servicioId,
+          p_comienza_en: comienzaEn,
+          p_notas_clienta: notasClienta,
+        });
+      }
     } catch {
       // Si falla la sincronización remota, la reserva local sigue operativa.
     }
