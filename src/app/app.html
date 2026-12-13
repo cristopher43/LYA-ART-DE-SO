@@ -5,5 +5,7 @@
     <router-outlet />
   </main>
   <app-pie-pagina />
-  <app-boton-whatsapp />
+  @if (!router.url.startsWith('/admin')) {
+    <app-boton-whatsapp />
+  }
 </div>
