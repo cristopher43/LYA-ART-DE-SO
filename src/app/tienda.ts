@@ -831,6 +831,9 @@ export class TiendaAli {
       'Administración'
     );
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   guardarServicio(servicio: Servicio): void {
@@ -845,6 +848,9 @@ export class TiendaAli {
       this.registrarLog('Servicio creado', servicio.nombre, 'Administración');
     }
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   alternarVisibilidadServicio(idServicio: string): void {
@@ -852,6 +858,9 @@ export class TiendaAli {
       lista.map((s) => (s.id === idServicio ? { ...s, activo: !s.activo } : s))
     );
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   /**
@@ -887,6 +896,9 @@ export class TiendaAli {
       lista.map((p) => (p.id === idPromocion ? { ...p, activa: !p.activa } : p))
     );
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   alternarAutorizacionTestimonio(idTestimonio: string): void {
@@ -894,6 +906,9 @@ export class TiendaAli {
       lista.map((t) => (t.id === idTestimonio ? { ...t, autorizado: !t.autorizado } : t))
     );
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -1115,6 +1130,9 @@ export class TiendaAli {
       )
     );
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   guardarHorario(horario: HorarioAtencion): void {
@@ -1122,6 +1140,9 @@ export class TiendaAli {
       lista.map((h) => (h.diaSemana === horario.diaSemana ? horario : h))
     );
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   bloquearFecha(entrada: {
@@ -1151,6 +1172,9 @@ export class TiendaAli {
   eliminarFechaBloqueada(id: string): void {
     this.fechasBloqueadas.update((lista) => lista.filter((b) => b.id !== id));
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -1603,6 +1627,9 @@ export class TiendaAli {
     this.configuracionApp.update((actual) => ({ ...actual, ...cambios }));
     this.registrarLog('Configuración actualizada', 'Se actualizaron los parámetros del negocio.', 'Administración');
     this.guardarEstado();
+    if (this.supabase.habilitado) {
+      void this.sincronizarServicioSupabase(servicio);
+    }
   }
 
   restaurarDatosDemo(): void {
@@ -2023,6 +2050,24 @@ export class TiendaAli {
       exito: true,
       mensaje: `Te enviamos un enlace de acceso gratuito a ${limpio}. Revisa tu bandeja o spam.`,
     };
+  }
+
+  private async sincronizarServicioSupabase(servicio: Servicio): Promise<void> {
+    try {
+      await this.supabase.client.rpc('guardar_servicio_admin', {
+        p_id: servicio.id,
+        p_categoria_slug: servicio.categoria,
+        p_nombre: servicio.nombre,
+        p_resumen: servicio.descripcionCorta,
+        p_descripcion: servicio.descripcionCompleta,
+        p_precio_clp: servicio.precioClp ?? 0,
+        p_duracion_minutos: servicio.duracionMinutos ?? 60,
+        p_ruta_imagen: servicio.imagenUrl,
+        p_esta_activo: servicio.activo,
+      });
+    } catch {
+      // Si falla la sincronización remota, el servicio queda guardado localmente.
+    }
   }
 
   private async iniciarSesionSupabase(): Promise<void> {
