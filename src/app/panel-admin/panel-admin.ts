@@ -448,6 +448,54 @@ export class PanelAdmin {
     lector.readAsDataURL(archivo);
   }
 
+  nuevaTarjetaNombre = '';
+  nuevaTarjetaCodigo = '';
+  nuevaTarjetaVisitas = 5;
+  nuevaTarjetaPremio = '';
+
+  crearNuevaTarjetaPrograma(): void {
+    const nombre = this.nuevaTarjetaNombre.trim();
+    const codigo = this.nuevaTarjetaCodigo.trim().toUpperCase().slice(0, 4);
+    const premio = this.nuevaTarjetaPremio.trim() || 'Premio sorpresa en estudio';
+
+    if (!nombre || codigo.length < 2) {
+      this.mostrarAviso(false, 'Ingresa un nombre y un código corto (ej. CEJ).');
+      return;
+    }
+
+    const slug = nombre
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+    if (this.tienda.programas().some((p) => p.idEspecialidad === slug || p.sufijoCodigo === codigo)) {
+      this.mostrarAviso(false, 'Ya existe una tarjeta con ese nombre o código.');
+      return;
+    }
+
+    this.tienda.programas.update((lista) => [
+      ...lista,
+      {
+        idEspecialidad: slug as IdEspecialidad,
+        sufijoCodigo: codigo as 'UNA' | 'FAC' | 'MAS' | 'BEL',
+        nombre,
+        subtitulo: `Acumula sellos en ${nombre}`,
+        visitasRequeridas: Math.max(2, Number(this.nuevaTarjetaVisitas) || 5),
+        tituloRecompensa: premio,
+        descripcionRecompensa: premio,
+        categoriasIncluidas: [slug as never],
+      },
+    ]);
+
+    this.nuevaTarjetaNombre = '';
+    this.nuevaTarjetaCodigo = '';
+    this.nuevaTarjetaVisitas = 5;
+    this.nuevaTarjetaPremio = '';
+    this.mostrarAviso(true, `Tarjeta "${nombre}" creada.`);
+  }
+
   guardarDatosTransferencia(): void {
     const actual = this.tienda.configuracionApp();
     this.tienda.actualizarConfiguracionApp({
