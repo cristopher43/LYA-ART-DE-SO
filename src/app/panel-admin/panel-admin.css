@@ -1,1 +1,24 @@
 /* Estilos específicos de panel-admin */
+
+.escaner-linea {
+  animation: escanear 2.2s ease-in-out infinite;
+}
+
+@keyframes escanear {
+  0%,
+  100% {
+    transform: translateY(-3.5rem);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(3.5rem);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escaner-linea {
+    animation: none;
+    top: 50%;
+  }
+}

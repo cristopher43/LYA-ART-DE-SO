@@ -28,7 +28,7 @@ export const routes: Routes = [
     title: 'Galería de Trabajos — Art de Soi',
   },
   {
-    path: 'sobre-ali',
+    path: 'sobre-el-estudio',
     loadComponent: () => import('./sobre-ali/sobre-ali').then((m) => m.SobreAli),
     title: 'Sobre el Estudio — Art de Soi',
   },

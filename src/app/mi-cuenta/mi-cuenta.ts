@@ -1,10 +1,14 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import * as QRCode from 'qrcode';
 import {
+  EstadoTarjeta,
   FinalidadConsentimiento,
   MetodoPago,
+  ProgramaFidelizacion,
   Reserva,
+  TarjetaFidelizacion,
 } from '../modelos';
 import { TiendaAli } from '../tienda';
 import {
@@ -22,7 +26,12 @@ import {
   formatearFechaHora,
 } from '../core/formato';
 
-type PestanaCuenta = 'reservas' | 'pagos' | 'regalos' | 'consentimientos';
+type PestanaCuenta = 'reservas' | 'pagos' | 'recompensas';
+
+interface ResumenTarjeta {
+  programa: ProgramaFidelizacion;
+  tarjeta: TarjetaFidelizacion;
+}
 
 @Component({
   selector: 'app-mi-cuenta',
@@ -47,6 +56,9 @@ export class MiCuenta {
   readonly pestanaActiva = signal<PestanaCuenta>('reservas');
   readonly mensajeEstado = signal('');
   readonly estadoExito = signal(true);
+  readonly imagenQr = signal('');
+  readonly mostrarFormPago = signal(false);
+  readonly mostrarHistorialReservas = signal(false);
 
   readonly cliente = computed(() => this.tienda.clientaActiva());
 
@@ -61,6 +73,12 @@ export class MiCuenta {
     )
   );
 
+  readonly reservasHistorial = computed(() =>
+    this.reservasClienta().filter(
+      (r) => !['requested', 'awaiting_deposit', 'confirmed'].includes(r.estado)
+    )
+  );
+
   readonly pagosClienta = computed(() => {
     const cli = this.cliente();
     return cli ? this.tienda.pagosDeClienta(cli.id) : [];
@@ -71,13 +89,23 @@ export class MiCuenta {
     return cli ? this.tienda.regalosDeClienta(cli.id) : [];
   });
 
-  readonly tarjetasPremio = computed(() => {
+  readonly tarjetasResumen = computed<ResumenTarjeta[]>(() => {
     const cli = this.cliente();
     if (!cli) return [];
     return this.tienda
-      .obtenerTarjetasClienta(cli.id)
-      .filter((t) => t.estado === 'reward_pending');
+      .programas()
+      .map((programa) => ({
+        programa,
+        tarjeta: this.tienda.obtenerTarjetaActivaEspecialidad(cli.id, programa.idEspecialidad),
+      }))
+      .filter((item): item is ResumenTarjeta => Boolean(item.tarjeta));
   });
+
+  readonly tarjetasPremio = computed(() =>
+    this.tarjetasResumen()
+      .map((item) => item.tarjeta)
+      .filter((t) => t.estado === 'reward_pending')
+  );
 
   readonly metodos: MetodoPago[] = ['transferencia', 'efectivo', 'debito', 'credito', 'otro'];
 
@@ -89,8 +117,7 @@ export class MiCuenta {
     {
       id: 'tratamiento_datos',
       titulo: 'Tratamiento de mis datos personales',
-      detalle:
-        'Necesario para mantener tu ficha, tus reservas y tu historial de atenciones.',
+      detalle: 'Necesario para mantener tu ficha, tus reservas y tu historial de atenciones.',
     },
     {
       id: 'testimonio',
@@ -120,6 +147,21 @@ export class MiCuenta {
   destinatariaRegalo = '';
   notaRegalo = '';
 
+  constructor() {
+    effect(() => {
+      const cli = this.cliente();
+      if (!cli) {
+        this.imagenQr.set('');
+        return;
+      }
+      void QRCode.toDataURL(cli.tokenQr, {
+        width: 360,
+        margin: 1,
+        color: { dark: '#4a1f2f', light: '#ffffff' },
+      }).then((url: string) => this.imagenQr.set(url));
+    });
+  }
+
   cambiarPestana(pestana: PestanaCuenta): void {
     this.pestanaActiva.set(pestana);
     this.mensajeEstado.set('');
@@ -131,6 +173,41 @@ export class MiCuenta {
 
   reservaFecha(idReserva: string): string {
     return this.tienda.reservas().find((r) => r.id === idReserva)?.comienzaEn ?? '';
+  }
+
+  visitasFaltantes(tarjeta: TarjetaFidelizacion): number {
+    return Math.max(0, tarjeta.visitasRequeridas - tarjeta.sellos.length);
+  }
+
+  casillasSello(cantidad: number): number[] {
+    return Array.from({ length: cantidad }, (_, i) => i);
+  }
+
+  porcentajeProgreso(tarjeta: TarjetaFidelizacion): number {
+    if (tarjeta.visitasRequeridas <= 0) return 0;
+    return Math.min(100, Math.round((tarjeta.sellos.length / tarjeta.visitasRequeridas) * 100));
+  }
+
+  etiquetaEstado(estado: EstadoTarjeta): string {
+    const mapa: Record<EstadoTarjeta, string> = {
+      active: 'En progreso',
+      reward_pending: 'Recompensa lista',
+      closed: 'Cerrada',
+    };
+    return mapa[estado];
+  }
+
+  claseEstado(estado: EstadoTarjeta): string {
+    const base = 'rounded-full px-3 py-1 text-[11px] font-semibold ';
+    if (estado === 'reward_pending') return base + 'bg-secondary-container text-on-secondary-container';
+    if (estado === 'closed') return base + 'bg-surface-container-highest text-on-surface-variant';
+    return base + 'bg-primary-fixed text-on-primary-fixed';
+  }
+
+  abrirFormPago(): void {
+    this.pestanaActiva.set('pagos');
+    this.mostrarFormPago.set(true);
+    this.mensajeEstado.set('');
   }
 
   registrarPago(): void {
@@ -155,11 +232,13 @@ export class MiCuenta {
       this.pagoReferencia = '';
       this.pagoReservaId = '';
       this.pagoMetodo = 'transferencia';
+      this.mostrarFormPago.set(false);
     }
   }
 
   prepararAbono(reserva: Reserva): void {
     this.pestanaActiva.set('pagos');
+    this.mostrarFormPago.set(true);
     this.pagoReservaId = reserva.id;
     this.pagoMonto = reserva.abonoRequeridoClp;
     this.pagoReferencia = '';
@@ -176,7 +255,7 @@ export class MiCuenta {
 
   whatsappComprobante(): string {
     return this.tienda.generarEnlaceWhatsapp(
-      'Hola Ali, acabo de registrar un pago en mi cuenta. Te envío el comprobante para que lo valides.'
+      'Hola, acabo de registrar un pago en mi cuenta. Te envío el comprobante para que lo valides.'
     );
   }
 

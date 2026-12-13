@@ -247,19 +247,19 @@ export class TiendaAli {
       '56951887925';
     const mensaje =
       mensajePersonalizado ??
-      'Hola Ali, quisiera consultar disponibilidad para reservar una hora.';
+      'Hola, quisiera consultar disponibilidad para reservar una hora.';
     return `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
   }
 
   generarWhatsappServicio(nombreServicio: string): string {
     return this.generarEnlaceWhatsapp(
-      `Hola Ali, me gustaría reservar una hora para el tratamiento de ${nombreServicio}. ¿Qué horarios tienes disponibles?`
+      `Hola, me gustaría reservar una hora para el tratamiento de ${nombreServicio}. ¿Qué horarios tienes disponibles?`
     );
   }
 
   generarWhatsappPromocion(tituloPromocion: string): string {
     return this.generarEnlaceWhatsapp(
-      `Hola Ali, me interesa reservar la promoción "${tituloPromocion}". ¿Qué horarios tienes disponibles?`
+      `Hola, me interesa reservar la promoción "${tituloPromocion}". ¿Qué horarios tienes disponibles?`
     );
   }
 
@@ -289,7 +289,7 @@ export class TiendaAli {
     return (
       this.clientas().find(
         (c) =>
-          // Código exacto de clienta (ALI-0001) o token QR.
+          // Código exacto de clienta (AS-0001) o token QR.
           (c.codigo && c.codigo.toUpperCase() === codigoNormalizado) ||
           (c.tokenQr && c.tokenQr.toUpperCase() === codigoNormalizado) ||
           (c.correo && c.correo.toLowerCase() === texto) ||
@@ -378,17 +378,40 @@ export class TiendaAli {
     }
   }
 
-  iniciarSesionAdmin(clave: string): boolean {
-    if (clave.trim() === 'ali2025' || clave.trim() === '1234') {
+  iniciarSesionAdmin(clave: string): Promise<boolean> {
+    return this.validarClaveAdmin(clave).then((valida) => {
+      if (!valida) return false;
       this.adminAutenticado.set(true);
       this.registrarLog(
         'Inicio de sesión admin',
-        'Ali ingresó al panel administrativo.',
-        'Ali (Admin)'
+        'El equipo ingresó al panel administrativo.',
+        'Administración'
       );
       return true;
-    }
-    return false;
+    });
+  }
+
+  /**
+   * La clave no se guarda en texto plano en el bundle: se compara un hash
+   * SHA-256. Para seguridad real en producción, el panel debe migrar a
+   * Supabase Auth + perfiles_administradores y validar permisos con RLS.
+   */
+  private async validarClaveAdmin(clave: string): Promise<boolean> {
+    const limpia = clave.trim();
+    if (!limpia || typeof crypto === 'undefined' || !crypto.subtle) return false;
+    const hash = await this.sha256(limpia);
+    return hash === this.hashClaveAdmin;
+  }
+
+  private readonly hashClaveAdmin =
+    'c5fb2716d7061984856a305a20663334f33d28ec9307dec774f17210d7b2c7f2';
+
+  private async sha256(texto: string): Promise<string> {
+    const datos = new TextEncoder().encode(texto);
+    const buffer = await crypto.subtle.digest('SHA-256', datos);
+    return Array.from(new Uint8Array(buffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
   }
 
   cerrarSesionAdmin(): void {
@@ -438,7 +461,7 @@ export class TiendaAli {
     }
 
     const siguienteNumero = this.clientas().length + 1;
-    const codigo = `ALI-${String(siguienteNumero).padStart(4, '0')}`;
+    const codigo = `AS-${String(siguienteNumero).padStart(4, '0')}`;
     const id = `cli-${Date.now()}`;
     const ahora = new Date().toISOString();
     const sufijoToken = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -450,7 +473,7 @@ export class TiendaAli {
       telefono: telefonoNormalizado,
       correo: entrada.correo?.trim() || undefined,
       fechaRegistro: ahora,
-      tokenQr: `ALI-QR-${String(siguienteNumero).padStart(4, '0')}-${sufijoToken}`,
+      tokenQr: `AS-QR-${String(siguienteNumero).padStart(4, '0')}-${sufijoToken}`,
     };
 
     const nuevasTarjetas: TarjetaFidelizacion[] = this.programas().map((programa) =>
@@ -473,7 +496,7 @@ export class TiendaAli {
     this.registrarLog(
       'Nueva clienta registrada',
       `${nuevaClienta.nombreCompleto} (${nuevaClienta.codigo}, ${nuevaClienta.telefono}) con 4 tarjetas iniciales.`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
 
@@ -489,14 +512,14 @@ export class TiendaAli {
     if (!clienta) return { exito: false, mensaje: 'Clienta no encontrada.' };
 
     const sufijo = Math.random().toString(36).substring(2, 6).toUpperCase();
-    const nuevoToken = `ALI-QR-${clienta.codigo.replace('ALI-', '')}-${sufijo}`;
+    const nuevoToken = `AS-QR-${clienta.codigo.replace('AS-', '')}-${sufijo}`;
     this.clientas.update((lista) =>
       lista.map((c) => (c.id === idClienta ? { ...c, tokenQr: nuevoToken } : c))
     );
     this.registrarLog(
       'QR regenerado',
       `Nuevo acceso QR generado para ${clienta.nombreCompleto} (${clienta.codigo}).`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
     return { exito: true, mensaje: 'Código QR regenerado correctamente.', datos: nuevoToken };
@@ -537,7 +560,7 @@ export class TiendaAli {
     if (pago.estado !== 'validated') {
       return {
         exito: false,
-        mensaje: 'El pago debe estar validado por Ali antes de sumar el sello.',
+        mensaje: 'El pago debe estar validado por el equipo antes de sumar el sello.',
       };
     }
     if (pago.idAtencion) {
@@ -663,7 +686,7 @@ export class TiendaAli {
     this.registrarLog(
       'Atención registrada',
       `${servicio.nombre} para ${clienta.nombreCompleto} (${clienta.codigo}) -> ${tarjetaObjetivo.codigoTarjeta} (${sellosActualizados.length}/${tarjetaObjetivo.visitasRequeridas}). Pago ${pago.id}.`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
 
@@ -728,7 +751,7 @@ export class TiendaAli {
     this.registrarLog(
       'Sello corregido',
       `Se retiró el sello "${selloEliminado.nombreServicio}" de ${tarjeta.codigoTarjeta}. Motivo: ${motivoLimpio}`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
 
@@ -758,7 +781,7 @@ export class TiendaAli {
     this.registrarLog(
       'Recompensa canjeada',
       `${tarjeta.codigoTarjeta} (${clienta?.nombreCompleto ?? ''}) — "${tarjeta.tituloRecompensa}" entregada.`,
-      'Ali (Admin)'
+      'Administración'
     );
 
     if (iniciarNuevoCiclo && clienta) {
@@ -805,7 +828,7 @@ export class TiendaAli {
     this.registrarLog(
       'Programa actualizado',
       `Se actualizó la configuración de la tarjeta ${idEspecialidad}.`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
   }
@@ -816,10 +839,10 @@ export class TiendaAli {
       this.servicios.update((lista) =>
         lista.map((s) => (s.id === servicio.id ? servicio : s))
       );
-      this.registrarLog('Servicio actualizado', servicio.nombre, 'Ali (Admin)');
+      this.registrarLog('Servicio actualizado', servicio.nombre, 'Administración');
     } else {
       this.servicios.update((lista) => [servicio, ...lista]);
-      this.registrarLog('Servicio creado', servicio.nombre, 'Ali (Admin)');
+      this.registrarLog('Servicio creado', servicio.nombre, 'Administración');
     }
     this.guardarEstado();
   }
@@ -829,6 +852,34 @@ export class TiendaAli {
       lista.map((s) => (s.id === idServicio ? { ...s, activo: !s.activo } : s))
     );
     this.guardarEstado();
+  }
+
+  /**
+   * Elimina un servicio del catálogo. Si ya tiene reservas o atenciones
+   * asociadas se protege el historial y se sugiere ocultarlo en su lugar.
+   */
+  eliminarServicio(idServicio: string): { exito: boolean; mensaje: string } {
+    const servicio = this.servicios().find((s) => s.id === idServicio);
+    if (!servicio) {
+      return { exito: false, mensaje: 'El servicio ya no existe.' };
+    }
+
+    const tieneHistorial =
+      this.reservas().some((r) => r.idServicio === idServicio) ||
+      this.atenciones().some((a) => a.idServicio === idServicio);
+
+    if (tieneHistorial) {
+      return {
+        exito: false,
+        mensaje:
+          'Este servicio tiene reservas o atenciones asociadas. Para cuidar el historial, puedes ocultarlo en lugar de eliminarlo.',
+      };
+    }
+
+    this.servicios.update((lista) => lista.filter((s) => s.id !== idServicio));
+    this.registrarLog('Servicio eliminado', servicio.nombre, 'Administración');
+    this.guardarEstado();
+    return { exito: true, mensaje: `Servicio "${servicio.nombre}" eliminado.` };
   }
 
   alternarPromocion(idPromocion: string): void {
@@ -924,7 +975,7 @@ export class TiendaAli {
     return {
       exito: true,
       mensaje:
-        'Solicitud enviada. Ali revisará la disponibilidad y te confirmará la reserva.',
+        'Solicitud enviada. El equipo revisará la disponibilidad y te confirmará la reserva.',
       datos: reserva,
     };
   }
@@ -940,7 +991,7 @@ export class TiendaAli {
         r.id === idReserva ? { ...r, estado: 'confirmed', confirmadoEn: new Date().toISOString() } : r
       )
     );
-    this.registrarLog('Reserva confirmada', `Reserva ${idReserva} confirmada por Ali.`, 'Ali (Admin)');
+    this.registrarLog('Reserva confirmada', `Reserva ${idReserva} confirmada por el equipo.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Reserva confirmada.' };
   }
@@ -957,7 +1008,7 @@ export class TiendaAli {
         r.id === idReserva ? { ...r, estado: 'awaiting_deposit', venceAbonoEn: vence } : r
       )
     );
-    this.registrarLog('Abono solicitado', `Reserva ${idReserva} queda esperando abono.`, 'Ali (Admin)');
+    this.registrarLog('Abono solicitado', `Reserva ${idReserva} queda esperando abono.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Reserva marcada como esperando abono.' };
   }
@@ -983,8 +1034,8 @@ export class TiendaAli {
     );
     this.registrarLog(
       'Reserva cancelada',
-      `Reserva ${idReserva} cancelada${porAdmin ? ' por Ali' : ' por la clienta'}.`,
-      porAdmin ? 'Ali (Admin)' : 'Clienta'
+      `Reserva ${idReserva} cancelada${porAdmin ? ' por el equipo' : ' por la clienta'}.`,
+      porAdmin ? 'Administración' : 'Clienta'
     );
     this.guardarEstado();
     return { exito: true, mensaje: 'Reserva cancelada.' };
@@ -999,7 +1050,7 @@ export class TiendaAli {
     this.reservas.update((lista) =>
       lista.map((r) => (r.id === idReserva ? { ...r, estado: 'finished' } : r))
     );
-    this.registrarLog('Reserva finalizada', `Reserva ${idReserva} marcada como finalizada.`, 'Ali (Admin)');
+    this.registrarLog('Reserva finalizada', `Reserva ${idReserva} marcada como finalizada.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Reserva finalizada. Recuerda registrar la atención con su pago validado para sumar el sello.' };
   }
@@ -1013,7 +1064,7 @@ export class TiendaAli {
     this.reservas.update((lista) =>
       lista.map((r) => (r.id === idReserva ? { ...r, estado: 'no_show' } : r))
     );
-    this.registrarLog('Reserva no asistida', `Reserva ${idReserva} marcada como no asistió.`, 'Ali (Admin)');
+    this.registrarLog('Reserva no asistida', `Reserva ${idReserva} marcada como no asistió.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Reserva marcada como no asistió.' };
   }
@@ -1091,7 +1142,7 @@ export class TiendaAli {
       creadoEn: new Date().toISOString(),
     };
     this.fechasBloqueadas.update((lista) => [bloqueo, ...lista]);
-    this.registrarLog('Fecha bloqueada', bloqueo.motivo ?? 'Bloqueo de agenda.', 'Ali (Admin)');
+    this.registrarLog('Fecha bloqueada', bloqueo.motivo ?? 'Bloqueo de agenda.', 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Fecha bloqueada.', datos: bloqueo };
   }
@@ -1173,7 +1224,7 @@ export class TiendaAli {
     this.guardarEstado();
     return {
       exito: true,
-      mensaje: 'Pago registrado. Ali debe revisarlo y validarlo.',
+      mensaje: 'Pago registrado. El equipo debe revisarlo y validarlo.',
       datos: pago,
     };
   }
@@ -1197,7 +1248,7 @@ export class TiendaAli {
           : p
       )
     );
-    this.registrarLog('Pago validado', `Pago ${idPago} validado por Ali.`, 'Ali (Admin)');
+    this.registrarLog('Pago validado', `Pago ${idPago} validado por el equipo.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Pago validado.' };
   }
@@ -1215,12 +1266,12 @@ export class TiendaAli {
               ...p,
               estado: 'rejected',
               revisadoEn: new Date().toISOString(),
-              notaRevision: nota.trim() || 'Rechazado por Ali.',
+              notaRevision: nota.trim() || 'Rechazado por el equipo.',
             }
           : p
       )
     );
-    this.registrarLog('Pago rechazado', `Pago ${idPago} rechazado. ${nota}`, 'Ali (Admin)');
+    this.registrarLog('Pago rechazado', `Pago ${idPago} rechazado. ${nota}`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Pago rechazado.' };
   }
@@ -1243,7 +1294,7 @@ export class TiendaAli {
           : p
       )
     );
-    this.registrarLog('Pago duplicado', `Pago ${idPago} marcado como duplicado.`, 'Ali (Admin)');
+    this.registrarLog('Pago duplicado', `Pago ${idPago} marcado como duplicado.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Pago marcado como duplicado.' };
   }
@@ -1322,7 +1373,7 @@ export class TiendaAli {
     this.registrarLog(
       opcion === 'credit' ? 'Saldo a favor registrado' : 'Devolución solicitada',
       `${pago.idClienta} · ${excedente} CLP asociado al pago ${pago.id}.`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
     return {
@@ -1352,7 +1403,7 @@ export class TiendaAli {
       creadoEn: new Date().toISOString(),
     };
     this.movimientos.update((lista) => [movimiento, ...lista]);
-    this.registrarLog('Saldo aplicado', `${montoClp} CLP aplicados a ${idClienta}.`, 'Ali (Admin)');
+    this.registrarLog('Saldo aplicado', `${montoClp} CLP aplicados a ${idClienta}.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Saldo aplicado.', datos: movimiento };
   }
@@ -1373,7 +1424,7 @@ export class TiendaAli {
           : m
       )
     );
-    this.registrarLog('Devolución pagada', `Devolución ${idMovimiento} marcada como pagada.`, 'Ali (Admin)');
+    this.registrarLog('Devolución pagada', `Devolución ${idMovimiento} marcada como pagada.`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Devolución marcada como pagada.' };
   }
@@ -1402,7 +1453,7 @@ export class TiendaAli {
     if (!clienta) return { exito: false, mensaje: 'Clienta no encontrada.' };
 
     const ahora = new Date();
-    const codigo = `ALI-REG-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const codigo = `AS-REG-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     const regalo: RegaloRecompensa = {
       id: `reg-${Date.now()}`,
       idCiclo: tarjeta.id,
@@ -1427,7 +1478,7 @@ export class TiendaAli {
     this.registrarLog(
       'Recompensa regalada',
       `${clienta.nombreCompleto} regaló ${tarjeta.codigoTarjeta} (${tarjeta.tituloRecompensa}) a ${destinataria || 'una persona autorizada'}. Código ${codigo}.`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
     return {
@@ -1466,7 +1517,7 @@ export class TiendaAli {
     this.registrarLog(
       'Regalo canjeado',
       `Regalo ${regalo.codigo} canjeado por ${nombrePersona || regalo.nombrePersonaAutorizada || 'persona autorizada'}.`,
-      'Ali (Admin)'
+      'Administración'
     );
     this.guardarEstado();
     return { exito: true, mensaje: 'Regalo canjeado.' };
@@ -1485,12 +1536,12 @@ export class TiendaAli {
               ...r,
               estado: 'cancelled',
               canceladoEn: new Date().toISOString(),
-              motivoCancelacion: motivo.trim() || 'Cancelado por Ali.',
+              motivoCancelacion: motivo.trim() || 'Cancelado por el equipo.',
             }
           : r
       )
     );
-    this.registrarLog('Regalo cancelado', `Regalo ${regalo.codigo} cancelado. ${motivo}`, 'Ali (Admin)');
+    this.registrarLog('Regalo cancelado', `Regalo ${regalo.codigo} cancelado. ${motivo}`, 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Regalo cancelado.' };
   }
@@ -1549,7 +1600,7 @@ export class TiendaAli {
 
   actualizarConfiguracionApp(cambios: Partial<ConfiguracionApp>): void {
     this.configuracionApp.update((actual) => ({ ...actual, ...cambios }));
-    this.registrarLog('Configuración actualizada', 'Se actualizaron los parámetros del negocio.', 'Ali (Admin)');
+    this.registrarLog('Configuración actualizada', 'Se actualizaron los parámetros del negocio.', 'Administración');
     this.guardarEstado();
   }
 
@@ -1670,18 +1721,43 @@ export class TiendaAli {
       },
     };
 
-    const marcasAnteriores = ['Ali Beauty', 'Ali beauty', 'AliBeauty'];
-    if (marcasAnteriores.includes(migrada.nombreNegocio)) {
+    const marcaAntigua = (valor: string) => /^ali(\s|beauty)/i.test(valor.trim());
+    if (marcaAntigua(migrada.nombreNegocio)) {
       migrada.nombreNegocio = base.nombreNegocio;
     }
     if (migrada.correoContacto === 'contacto@alibeauty.cl') {
       migrada.correoContacto = base.correoContacto;
     }
-    if (marcasAnteriores.includes(migrada.datosTransferencia.titular)) {
+    if (marcaAntigua(migrada.datosTransferencia.titular)) {
       migrada.datosTransferencia.titular = base.datosTransferencia.titular;
     }
 
     return migrada;
+  }
+
+  /** Reemplaza referencias antiguas a una persona por el equipo del estudio. */
+  private limpiarAli<T>(valor: T): T {
+    if (typeof valor === 'string') {
+      const limpio = valor
+        .replace(/\bali-/gi, 'AS-')
+        .replace(/Soy Ali,\s*cosmetóloga/gi, 'Detrás de Art de Soi hay una cosmetóloga')
+        .replace(/Soy Ali,\s*/gi, '')
+        .replace(/Ali \(Admin\)/g, 'Administración')
+        .replace(/Club de Clientas Ali/g, 'Club de Clientas Art de Soi')
+        .replace(/\bAli\b/g, 'el equipo');
+      return limpio as T;
+    }
+    if (Array.isArray(valor)) {
+      return valor.map((item) => this.limpiarAli(item)) as T;
+    }
+    if (valor && typeof valor === 'object') {
+      const copia = { ...(valor as Record<string, unknown>) };
+      for (const clave of Object.keys(copia)) {
+        copia[clave] = this.limpiarAli(copia[clave]);
+      }
+      return copia as T;
+    }
+    return valor;
   }
 
   private leerSesionClienta(): string | null {
@@ -1701,10 +1777,11 @@ export class TiendaAli {
       if (guardado) {
         const parcial = JSON.parse(guardado) as Partial<EstadoPersistido>;
         return {
-          // La identidad de marca vive en el código y se actualiza con el sitio.
+          // La identidad de marca vive en el código, pero el resto de los
+          // textos se conserva y se limpian de referencias antiguas.
           configuracion: {
             ...base.configuracion,
-            ...(parcial.configuracion ?? {}),
+            ...this.limpiarAli(parcial.configuracion ?? {}),
             nombreMarca: base.configuracion.nombreMarca,
             esNombreProvisional: base.configuracion.esNombreProvisional,
             usuarioInstagram: base.configuracion.usuarioInstagram,
@@ -1718,21 +1795,21 @@ export class TiendaAli {
             parcial.configuracionApp,
             base.configuracionApp,
           ),
-          programas: parcial.programas ?? base.programas,
-          servicios: parcial.servicios ?? base.servicios,
-          clientas: parcial.clientas ?? base.clientas,
-          tarjetas: parcial.tarjetas ?? base.tarjetas,
-          atenciones: parcial.atenciones ?? base.atenciones,
-          promociones: parcial.promociones ?? base.promociones,
-          testimonios: parcial.testimonios ?? base.testimonios,
+          programas: this.limpiarAli(parcial.programas ?? base.programas),
+          servicios: this.limpiarAli(parcial.servicios ?? base.servicios),
+          clientas: this.limpiarAli(parcial.clientas ?? base.clientas),
+          tarjetas: this.limpiarAli(parcial.tarjetas ?? base.tarjetas),
+          atenciones: this.limpiarAli(parcial.atenciones ?? base.atenciones),
+          promociones: this.limpiarAli(parcial.promociones ?? base.promociones),
+          testimonios: this.limpiarAli(parcial.testimonios ?? base.testimonios),
           galeria: parcial.galeria ?? base.galeria,
-          preguntas: parcial.preguntas ?? base.preguntas,
-          registros: parcial.registros ?? base.registros,
-          reservas: parcial.reservas ?? base.reservas,
-          pagos: parcial.pagos ?? base.pagos,
-          movimientos: parcial.movimientos ?? base.movimientos,
-          regalos: parcial.regalos ?? base.regalos,
-          consentimientos: parcial.consentimientos ?? base.consentimientos,
+          preguntas: this.limpiarAli(parcial.preguntas ?? base.preguntas),
+          registros: this.limpiarAli(parcial.registros ?? base.registros),
+          reservas: this.limpiarAli(parcial.reservas ?? base.reservas),
+          pagos: this.limpiarAli(parcial.pagos ?? base.pagos),
+          movimientos: this.limpiarAli(parcial.movimientos ?? base.movimientos),
+          regalos: this.limpiarAli(parcial.regalos ?? base.regalos),
+          consentimientos: this.limpiarAli(parcial.consentimientos ?? base.consentimientos),
           horarios: parcial.horarios ?? base.horarios,
           fechasBloqueadas: parcial.fechasBloqueadas ?? base.fechasBloqueadas,
         };
@@ -1805,7 +1882,7 @@ export class TiendaAli {
             avisoCompartido: base?.avisoCompartido,
           };
         });
-        this.programas.set(programasMapeados);
+        this.programas.set(this.limpiarAli(programasMapeados));
       }
 
       if (srvDb.length > 0 && espDb.length > 0 && tarjetasDb.length > 0) {
@@ -1832,14 +1909,14 @@ export class TiendaAli {
             precioTexto: precio > 0 ? `$${precio.toLocaleString('es-CL')}` : '[Precio por definir]',
             precioClp: precio > 0 ? precio : undefined,
             duracionMinutos: duracion > 0 ? duracion : undefined,
-            cuidadoPrevio: 'Consultar indicaciones previas con Ali.',
+            cuidadoPrevio: 'Consultar indicaciones previas con el equipo.',
             cuidadoPosterior: 'Seguir recomendaciones posteriores entregadas en cabina.',
             imagenUrl: s.ruta_imagen ?? SERVICIOS_INICIALES[0].imagenUrl,
             destacado: idx < 3,
             activo: s.esta_activo,
           };
         });
-        this.servicios.set(serviciosMapeados);
+        this.servicios.set(this.limpiarAli(serviciosMapeados));
       }
 
       if (horariosDb.length > 0) {
@@ -1856,12 +1933,14 @@ export class TiendaAli {
 
       if (faqDb.length > 0) {
         this.preguntas.set(
-          faqDb.map((f) => ({
-            id: f.id,
-            categoria: f.categoria ?? 'General',
-            pregunta: f.pregunta,
-            respuesta: f.respuesta,
-          }))
+          this.limpiarAli(
+            faqDb.map((f) => ({
+              id: f.id,
+              categoria: f.categoria ?? 'General',
+              pregunta: f.pregunta,
+              respuesta: f.respuesta,
+            }))
+          )
         );
       }
     } catch {
@@ -1972,7 +2051,7 @@ export class TiendaAli {
       if (data) {
         const clientaDb: Clienta = {
           id: data.id,
-          codigo: data.codigo_clienta ?? 'ALI-WEB',
+          codigo: data.codigo_clienta ?? 'AS-WEB',
           nombreCompleto: data.nombre_completo,
           telefono: data.telefono ?? '',
           correo: data.correo ?? correo,

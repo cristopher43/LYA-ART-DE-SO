@@ -30,7 +30,7 @@ export const CONFIGURACION_INICIAL: ConfiguracionSitio = {
   horarios: 'Horarios de atención por confirmar (Lunes a Sábado)',
   saludoPresentacion: 'Belleza que inspira. Cuidado consciente, higiene clínica y atención personalizada.',
   biografia:
-    'Soy Ali, cosmetóloga dedicada a realzar tu belleza natural mediante protocolos personalizados, higiene rigurosa y un espacio tranquilo pensado para desconectar y cuidarte.',
+    'Detrás de Art de Soi hay una cosmetóloga dedicada a realzar tu belleza natural mediante protocolos personalizados, higiene rigurosa y un espacio tranquilo pensado para desconectar y cuidarte.',
   certificaciones: [
     '[Formación profesional en Cosmetología — por completar con título verificable]',
     '[Certificación / Especialización en estética facial y cuidados de la piel — por confirmar]',
@@ -41,37 +41,37 @@ export const CONFIGURACION_INICIAL: ConfiguracionSitio = {
       titulo: 'Solicitud y confirmación',
       icono: 'calendar_month',
       contenido:
-        'Puedes solicitar tu hora desde el sitio o por WhatsApp. La reserva queda solicitada hasta que Ali revise la agenda y confirme la disponibilidad. El abono acordado asegura la hora.',
+        'Puedes solicitar tu hora desde el sitio o por WhatsApp. La reserva queda solicitada hasta que el equipo revise la agenda y confirme la disponibilidad. El abono acordado asegura la hora.',
     },
     {
       titulo: 'Anticipación y modificaciones',
       icono: 'schedule',
       contenido:
-        '[Política por definir por Ali: ej. avisar con al menos 24 horas de anticipación para reagendar o modificar la cita sin inconvenientes.]',
+        '[Política por definir: ej. avisar con al menos 24 horas de anticipación para reagendar o modificar la cita sin inconvenientes.]',
     },
     {
       titulo: 'Atrasos y cancelaciones',
       icono: 'event_busy',
       contenido:
-        '[Política por definir por Ali: tiempo máximo de tolerancia por atraso y condiciones aplicables a cancelaciones tardías.]',
+        '[Política por definir: tiempo máximo de tolerancia por atraso y condiciones aplicables a cancelaciones tardías.]',
     },
     {
       titulo: 'Abonos y pagos manuales',
       icono: 'payments',
       contenido:
-        'No existe pasarela de pago. El abono y el pago del servicio se realizan por transferencia o en cabina, y Ali los registra y valida manualmente. Si pagas más que el valor acordado, Ali revisa el excedente internamente y coordina contigo la devolución o su aplicación a una próxima atención, según lo acordado.',
+        'No existe pasarela de pago. El abono y el pago del servicio se realizan por transferencia o en cabina, y el equipo los registra y valida manualmente. Si pagas más que el valor acordado, el estudio revisa el excedente internamente y coordina contigo la devolución o su aplicación a una próxima atención, según lo acordado.',
     },
     {
       titulo: 'Consentimiento informado',
       icono: 'fact_check',
       contenido:
-        'Antes de realizar cualquier servicio, Ali te entregará un consentimiento informado para que lo leas y lo firmes presencialmente. La firma queda guardada en tu ficha y es requisito previo a la atención.',
+        'Antes de realizar cualquier servicio, nuestra especialista te entregará un consentimiento informado para que lo leas y lo firmes presencialmente. La firma queda guardada en tu ficha y es requisito previo a la atención.',
     },
     {
       titulo: 'Sellos, recompensas y regalos',
       icono: 'verified',
       contenido:
-        'Los sellos se acreditan únicamente cuando la atención fue realizada y su pago fue validado por Ali. Una recompensa pendiente debe entregarse antes de sumar nuevos sellos. Las recompensas pueden regalarse según las reglas acordadas y Ali valida cada canje.',
+        'Los sellos se acreditan únicamente cuando la atención fue realizada y su pago fue validado por el equipo. Una recompensa pendiente debe entregarse antes de sumar nuevos sellos. Las recompensas pueden regalarse según las reglas acordadas y el equipo valida cada canje.',
     },
   ],
 };
@@ -85,7 +85,7 @@ export const PROGRAMAS_INICIALES: ProgramaFidelizacion[] = [
     visitasRequeridas: 6,
     tituloRecompensa: 'Regalo o beneficio especial en Uñas (editable)',
     descripcionRecompensa:
-      'Al completar tus visitas en servicios de uñas podrás acceder al beneficio configurado por Ali.',
+      'Al completar tus visitas en servicios de uñas podrás acceder al beneficio configurado por el estudio.',
     categoriasIncluidas: ['unas'],
   },
   {
@@ -96,7 +96,7 @@ export const PROGRAMAS_INICIALES: ProgramaFidelizacion[] = [
     visitasRequeridas: 6,
     tituloRecompensa: 'Beneficio especial en Tratamiento Facial (editable)',
     descripcionRecompensa:
-      'Acumula visitas en tratamientos faciales y desbloquea tu recompensa configurada por Ali.',
+      'Acumula visitas en tratamientos faciales y desbloquea tu recompensa configurada por el estudio.',
     categoriasIncluidas: ['faciales'],
   },
   {
@@ -320,7 +320,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     descripcionCorta:
       'Manicure cuidada y tratamientos de uñas con higiene rigurosa y acabados delicados.',
     descripcionCompleta:
-      'Atención dedicada al cuidado integral de manos y uñas, incluyendo preparación de cutícula, nivelación o esmaltado según los servicios que Ali defina definitivamente (sin podología).',
+      'Atención dedicada al cuidado integral de manos y uñas, incluyendo preparación de cutícula, nivelación o esmaltado según los servicios que se definan para el catálogo (sin podología).',
     beneficios: [
       'Instrumental higienizado y protocolo prolijo.',
       'Acabados minimalistas, elegantes y duraderos.',
@@ -346,7 +346,7 @@ export const PROMOCIONES_INICIALES: Promocion[] = [
     precioOriginalTexto: '[Precio original por definir]',
     precioPromoTexto: '[Precio promocional por definir]',
     condiciones: 'Válido reservando directamente por WhatsApp. Cupos limitados por semana.',
-    vigencia: 'Vigencia editable por Ali',
+    vigencia: 'Vigencia definida por el estudio',
     etiqueta: 'Promoción destacada',
     activa: true,
   },
@@ -358,7 +358,7 @@ export const PROMOCIONES_INICIALES: Promocion[] = [
     precioOriginalTexto: '[Precio original por definir]',
     precioPromoTexto: '[Precio promocional por definir]',
     condiciones: 'Sujeto a disponibilidad de agenda.',
-    vigencia: 'Vigencia editable por Ali',
+    vigencia: 'Vigencia definida por el estudio',
     etiqueta: 'Edición especial',
     activa: true,
   },
@@ -380,7 +380,7 @@ export const TESTIMONIOS_INICIALES: Testimonio[] = [
     nombreClienta: 'Valentina M. (Ejemplo provisional)',
     calificacion: 5,
     comentario:
-      'Ali explica cada paso con mucha paciencia y cariño. El tratamiento de pestañas se ve completamente natural.',
+      'La especialista explica cada paso con mucha paciencia y cariño. El tratamiento de pestañas se ve completamente natural.',
     servicioTexto: 'Tratamientos de pestañas',
     autorizado: true,
     provisional: true,
@@ -448,14 +448,14 @@ export const PREGUNTAS_INICIALES: PreguntaFrecuente[] = [
     categoria: 'Reservas',
     pregunta: '¿Cómo reservo una hora de atención?',
     respuesta:
-      'Puedes solicitarla desde la página "Solicitar hora" del sitio o por WhatsApp. Ali revisa la agenda, confirma la disponibilidad y te indica el abono para asegurar la reserva.',
+      'Puedes solicitarla desde la página "Solicitar hora" del sitio o por WhatsApp. El equipo revisa la agenda, confirma la disponibilidad y te indica el abono para asegurar la reserva.',
   },
   {
     id: 'faq-2',
     categoria: 'Fidelización',
     pregunta: '¿Si reservo una hora ya sumo un sello en mi tarjeta?',
     respuesta:
-      'No. Solicitar una reserva no otorga sellos automáticamente. El sello se registra únicamente cuando la atención fue efectivamente realizada y su pago fue validado por Ali.',
+      'No. Solicitar una reserva no otorga sellos automáticamente. El sello se registra únicamente cuando la atención fue efectivamente realizada y su pago fue validado por el equipo.',
   },
   {
     id: 'faq-3',
@@ -469,7 +469,7 @@ export const PREGUNTAS_INICIALES: PreguntaFrecuente[] = [
     categoria: 'Fidelización',
     pregunta: '¿La tarjeta impresa y la digital acumulan por separado?',
     respuesta:
-      'No, ambas representan el mismo registro oficial. Cuando Ali registra tu visita en el panel, tu tarjeta digital se actualiza al instante y puede sellar tu tarjeta física si la llevas.',
+      'No, ambas representan el mismo registro oficial. Cuando el equipo registra tu visita en el panel, tu tarjeta digital se actualiza al instante y puede sellar tu tarjeta física si la llevas.',
   },
   {
     id: 'faq-5',
@@ -483,49 +483,49 @@ export const PREGUNTAS_INICIALES: PreguntaFrecuente[] = [
     categoria: 'Pagos',
     pregunta: '¿Cómo pago el abono y el servicio?',
     respuesta:
-      'No hay pasarela de pago en línea. El abono y el pago se realizan por transferencia o en cabina. Registras el pago desde "Mi cuenta", envías el comprobante por WhatsApp y Ali lo valida manualmente.',
+      'No hay pasarela de pago en línea. El abono y el pago se realizan por transferencia o en cabina. Registras el pago desde "Mi cuenta", envías el comprobante por WhatsApp y el equipo lo valida manualmente.',
   },
   {
     id: 'faq-7',
     categoria: 'Pagos',
     pregunta: '¿Qué pasa si pago más que el valor del servicio?',
     respuesta:
-      'Ali revisa el excedente internamente y coordina contigo la devolución o su aplicación a una próxima atención, según lo acordado. No se muestra como saldo a favor en la web.',
+      'El estudio revisa el excedente internamente y coordina contigo la devolución o su aplicación a una próxima atención, según lo acordado. No se muestra como saldo a favor en la web.',
   },
   {
     id: 'faq-8',
     categoria: 'Fidelización',
     pregunta: '¿Puedo regalar mi recompensa?',
     respuesta:
-      'Sí. Cuando completas una tarjeta, puedes regalar la recompensa indicando a la persona destinataria. Se genera un código y Ali valida el canje según las reglas acordadas.',
+      'Sí. Cuando completas una tarjeta, puedes regalar la recompensa indicando a la persona destinataria. Se genera un código y el equipo valida el canje según las reglas acordadas.',
   },
   {
     id: 'faq-9',
     categoria: 'Servicios',
     pregunta: '¿Debo firmar algún consentimiento antes del servicio?',
     respuesta:
-      'Sí. Antes de realizar cualquier servicio, Ali te entrega un consentimiento informado para que lo leas y lo firmes presencialmente. Es un requisito previo a la atención y queda guardado en tu ficha.',
+      'Sí. Antes de realizar cualquier servicio, nuestra especialista te entrega un consentimiento informado para que lo leas y lo firmes presencialmente. Es un requisito previo a la atención y queda guardado en tu ficha.',
   },
 ];
 
 export const CLIENTAS_INICIALES: Clienta[] = [
   {
     id: 'cli-1',
-    codigo: 'ALI-0001',
+    codigo: 'AS-0001',
     nombreCompleto: 'Valentina Méndez',
     telefono: '+56912345678',
     correo: 'valentina.demo@ejemplo.cl',
     fechaRegistro: '2026-10-15T14:30:00.000Z',
-    tokenQr: 'ALI-QR-0001-VAL',
+    tokenQr: 'AS-QR-0001-VAL',
   },
   {
     id: 'cli-2',
-    codigo: 'ALI-0002',
+    codigo: 'AS-0002',
     nombreCompleto: 'Sofía Martínez',
     telefono: '+56987654321',
     correo: 'sofia.demo@ejemplo.cl',
     fechaRegistro: '2026-11-02T11:00:00.000Z',
-    tokenQr: 'ALI-QR-0002-SOF',
+    tokenQr: 'AS-QR-0002-SOF',
   },
 ];
 
@@ -535,7 +535,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-1',
     idEspecialidad: 'unas',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0001-UNA',
+    codigoTarjeta: 'AS-0001-UNA',
     estado: 'active',
     visitasRequeridas: 6,
     tituloRecompensa: 'Regalo o beneficio especial en Uñas (editable)',
@@ -562,7 +562,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-1',
     idEspecialidad: 'faciales',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0001-FAC',
+    codigoTarjeta: 'AS-0001-FAC',
     estado: 'active',
     visitasRequeridas: 6,
     tituloRecompensa: 'Beneficio especial en Tratamiento Facial (editable)',
@@ -603,7 +603,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-1',
     idEspecialidad: 'masajes',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0001-MAS',
+    codigoTarjeta: 'AS-0001-MAS',
     estado: 'active',
     visitasRequeridas: 6,
     tituloRecompensa: 'Sesión o beneficio especial en Masajes (editable)',
@@ -615,7 +615,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-1',
     idEspecialidad: 'belleza',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0001-BEL',
+    codigoTarjeta: 'AS-0001-BEL',
     estado: 'active',
     visitasRequeridas: 6,
     tituloRecompensa: 'Beneficio especial en Belleza (editable)',
@@ -642,7 +642,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-2',
     idEspecialidad: 'unas',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0002-UNA',
+    codigoTarjeta: 'AS-0002-UNA',
     estado: 'active',
     visitasRequeridas: 6,
     tituloRecompensa: 'Regalo o beneficio especial en Uñas (editable)',
@@ -654,7 +654,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-2',
     idEspecialidad: 'faciales',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0002-FAC',
+    codigoTarjeta: 'AS-0002-FAC',
     estado: 'reward_pending',
     visitasRequeridas: 6,
     tituloRecompensa: 'Beneficio especial en Tratamiento Facial (editable)',
@@ -674,7 +674,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-2',
     idEspecialidad: 'masajes',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0002-MAS',
+    codigoTarjeta: 'AS-0002-MAS',
     estado: 'active',
     visitasRequeridas: 6,
     tituloRecompensa: 'Sesión o beneficio especial en Masajes (editable)',
@@ -686,7 +686,7 @@ export const TARJETAS_INICIALES: TarjetaFidelizacion[] = [
     idClienta: 'cli-2',
     idEspecialidad: 'belleza',
     numeroCiclo: 1,
-    codigoTarjeta: 'ALI-0002-BEL',
+    codigoTarjeta: 'AS-0002-BEL',
     estado: 'active',
     visitasRequeridas: 6,
     tituloRecompensa: 'Beneficio especial en Belleza (editable)',
@@ -736,15 +736,15 @@ export const HISTORIAL_INICIAL: RegistroActividad[] = [
     id: 'log-1',
     fechaHora: '2026-12-09T16:00:00.000Z',
     accion: 'Tarjeta completada',
-    detalle: 'Sofía Martínez (ALI-0002) completó ALI-0002-FAC (6/6 visitas). Pendiente de canje.',
+    detalle: 'Sofía Martínez (AS-0002) completó AS-0002-FAC (6/6 visitas). Pendiente de canje.',
     autor: 'Sistema',
   },
   {
     id: 'log-2',
     fechaHora: '2026-12-08T17:00:00.000Z',
     accion: 'Atención registrada',
-    detalle: 'Limpieza facial profunda para Valentina Méndez (ALI-0001) -> Tarjeta Faciales (4/6).',
-    autor: 'Ali (Admin)',
+    detalle: 'Limpieza facial profunda para Valentina Méndez (AS-0001) -> Tarjeta Faciales (4/6).',
+    autor: 'Administración',
   },
 ];
 
@@ -965,7 +965,7 @@ export const REGALOS_INICIALES: RegaloRecompensa[] = [
     id: 'reg-1',
     idCiclo: 'card-2-faciales',
     idClientaRegaladora: 'cli-2',
-    codigo: 'ALI-REG-DEMO1',
+    codigo: 'AS-REG-DEMO1',
     estado: 'gift_pending',
     venceEn: '2027-02-09T23:59:00.000-03:00',
     nombreDestinataria: 'María José (hermana)',

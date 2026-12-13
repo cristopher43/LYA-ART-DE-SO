@@ -93,6 +93,7 @@ export class PanelAdmin {
   precioInput = '';
   precioAproximado = false;
   duracionMinutosInput: number | null = 60;
+  beneficiosTexto = '';
 
   // Reservas
   motivoCancelacion = '';
@@ -122,8 +123,11 @@ export class PanelAdmin {
   readonly mostrarMasPestanas = signal(false);
   readonly escanerQrAbierto = signal(false);
   readonly errorEscanerQr = signal('');
+  readonly iniciandoCamara = signal(false);
   private streamQr: MediaStream | null = null;
   private intervaloQr: ReturnType<typeof setInterval> | null = null;
+  private procesandoQr = false;
+  private ultimoCodigoRechazado = '';
 
   readonly pestanasPrincipales: { id: PestanaAdmin; etiqueta: string; icono: string }[] = [
     { id: 'resumen', etiqueta: 'Resumen', icono: 'dashboard' },
@@ -203,8 +207,8 @@ export class PanelAdmin {
     return cli ? this.tienda.consentimientosDeClienta(cli.id) : [];
   });
 
-  ingresarAdmin(): void {
-    const ok = this.tienda.iniciarSesionAdmin(this.claveAcceso);
+  async ingresarAdmin(): Promise<void> {
+    const ok = await this.tienda.iniciarSesionAdmin(this.claveAcceso);
     if (!ok) {
       this.errorIngreso.set('Clave incorrecta. Verifica tu clave de acceso.');
     } else {
@@ -221,69 +225,176 @@ export class PanelAdmin {
 
   async abrirEscanerQr(): Promise<void> {
     this.errorEscanerQr.set('');
+    this.ultimoCodigoRechazado = '';
+    this.escanerQrAbierto.set(true);
+    this.iniciandoCamara.set(true);
+
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.errorEscanerQr.set('Tu navegador no permite abrir la cámara. Usa el buscador de texto.');
-      return;
-    }
-
-    const BarcodeDetectorCtor = (window as unknown as {
-      BarcodeDetector?: new (opts: { formats: string[] }) => {
-        detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
-      };
-    }).BarcodeDetector;
-
-    if (!BarcodeDetectorCtor) {
+      this.iniciandoCamara.set(false);
       this.errorEscanerQr.set(
-        'Este navegador no soporta lectura automática de QR. Usa Chrome/Edge o escribe el código arriba.'
+        'Tu navegador no permite abrir la cámara. Puedes buscar a la clienta por nombre, teléfono o código.'
       );
       return;
     }
 
+    let solicitudCamara: Promise<MediaStream> | null = null;
     try {
-      this.streamQr = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
+      solicitudCamara = navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
       });
-      this.escanerQrAbierto.set(true);
+      const limiteEspera = new Promise<never>((_, rechazar) => {
+        setTimeout(() => rechazar(new Error('tiempo de espera')), 20000);
+      });
 
-      setTimeout(() => {
-        const video = document.getElementById('video-escaner-qr') as HTMLVideoElement | null;
-        if (!video || !this.streamQr) return;
-        video.srcObject = this.streamQr;
-        void video.play();
-
-        const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
-        this.intervaloQr = setInterval(async () => {
-          if (video.readyState < 2) return;
-          try {
-            const codigos = await detector.detect(video);
-            const valor = codigos[0]?.rawValue?.trim();
-            if (!valor) return;
-
-            const encontrada = this.tienda
-              .clientas()
-              .find(
-                (c) =>
-                  c.tokenQr === valor ||
-                  c.id === valor ||
-                  c.codigo.toLowerCase() === valor.toLowerCase()
-              );
-
-            if (encontrada) {
-              this.seleccionarClienta(encontrada);
-              this.mostrarAviso(true, `Clienta detectada por QR: ${encontrada.nombreCompleto}`);
-              this.cerrarEscanerQr();
-            } else {
-              this.busquedaClienta = valor;
-              this.cerrarEscanerQr();
-            }
-          } catch {
-            // Ignorar errores puntuales de lectura de cuadro.
-          }
-        }, 350);
-      }, 100);
+      this.streamQr = await Promise.race([solicitudCamara, limiteEspera]);
+      this.iniciandoCamara.set(false);
+      // Espera a que el modal pinte el <video> antes de conectar la cámara.
+      setTimeout(() => void this.iniciarLecturaQr(), 150);
     } catch {
-      this.errorEscanerQr.set('No se pudo acceder a la cámara. Revisa los permisos del navegador.');
+      this.iniciandoCamara.set(false);
+      this.errorEscanerQr.set(
+        'No pudimos abrir la cámara. Acepta el permiso del navegador o búscala por nombre o código.'
+      );
+      // Si el permiso se concede después del aviso, liberamos la cámara.
+      void solicitudCamara
+        ?.then((stream) => stream.getTracks().forEach((t) => t.stop()))
+        .catch(() => undefined);
     }
+  }
+
+  private async iniciarLecturaQr(): Promise<void> {
+    const video = document.getElementById('video-escaner-qr') as HTMLVideoElement | null;
+    if (!video || !this.streamQr) return;
+
+    video.srcObject = this.streamQr;
+    try {
+      await video.play();
+    } catch {
+      // Algunos navegadores requieren un gesto; el botón de abrir ya lo fue.
+    }
+
+    const BarcodeDetectorCtor = (
+      window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => {
+          detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+        };
+      }
+    ).BarcodeDetector;
+
+    const detectorNativo = BarcodeDetectorCtor
+      ? new BarcodeDetectorCtor({ formats: ['qr_code'] })
+      : null;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    // Respaldo para iPhone/Safari y navegadores sin BarcodeDetector.
+    let leerConJsQr: ((datos: Uint8ClampedArray, ancho: number, alto: number) => string | null) | null =
+      null;
+    if (!detectorNativo) {
+      try {
+        const modulo = await import('jsqr');
+        const decodificar = modulo.default;
+        leerConJsQr = (datos, ancho, alto) => {
+          const resultado = decodificar(datos, ancho, alto, {
+            inversionAttempts: 'dontInvert',
+          });
+          return resultado?.data ?? null;
+        };
+      } catch {
+        this.errorEscanerQr.set(
+          'No se pudo cargar el lector de QR. Busca a la clienta por nombre, teléfono o código.'
+        );
+        return;
+      }
+    }
+
+    const leerCuadro = async (): Promise<string | null> => {
+      if (detectorNativo) {
+        const codigos = await detectorNativo.detect(video);
+        return codigos[0]?.rawValue?.trim() ?? null;
+      }
+      if (!leerConJsQr || !ctx) return null;
+      const ancho = video.videoWidth;
+      const alto = video.videoHeight;
+      if (!ancho || !alto) return null;
+      canvas.width = ancho;
+      canvas.height = alto;
+      ctx.drawImage(video, 0, 0, ancho, alto);
+      const imagen = ctx.getImageData(0, 0, ancho, alto);
+      return leerConJsQr(imagen.data, ancho, alto);
+    };
+
+    this.intervaloQr = setInterval(() => {
+      if (!this.escanerQrAbierto() || this.procesandoQr || video.readyState < 2) return;
+      this.procesandoQr = true;
+      void leerCuadro()
+        .then((valor) => {
+          if (valor) this.procesarCodigoQr(valor);
+        })
+        .catch(() => {
+          // Ignorar errores puntuales de lectura de cuadro.
+        })
+        .finally(() => {
+          this.procesandoQr = false;
+        });
+    }, 350);
+  }
+
+  private procesarCodigoQr(valorLeido: string): void {
+    const valor = valorLeido.trim();
+    if (!valor) return;
+
+    const candidatos = new Set<string>([valor]);
+    const token = valor.match(/AS-QR-[A-Za-z0-9-]+/);
+    if (token) candidatos.add(token[0]);
+    const codigo = valor.match(/AS-\d{4}/);
+    if (codigo) candidatos.add(codigo[0]);
+
+    const normalizados = new Set([...candidatos].map((c) => c.toLowerCase()));
+    const encontrada = this.tienda
+      .clientas()
+      .find(
+        (c) =>
+          normalizados.has(c.tokenQr.toLowerCase()) ||
+          normalizados.has(c.id.toLowerCase()) ||
+          normalizados.has(c.codigo.toLowerCase())
+      );
+
+    if (encontrada) {
+      this.cerrarEscanerQr();
+      this.seleccionarClienta(encontrada);
+      this.pestanaActiva.set('atenciones');
+      this.mostrarAviso(
+        true,
+        `Clienta detectada: ${encontrada.nombreCompleto}. Revisa su tarjeta y registra la atención.`
+      );
+      setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
+      return;
+    }
+
+    // Si el QR no es de una clienta registrada, avisa sin cerrar la cámara.
+    if (this.ultimoCodigoRechazado !== valor) {
+      this.ultimoCodigoRechazado = valor;
+      this.errorEscanerQr.set(
+        `Ese QR no pertenece a una clienta registrada (${valor.slice(0, 40)}). Intenta con otro o búscala manualmente.`
+      );
+      setTimeout(() => {
+        if (this.ultimoCodigoRechazado === valor) {
+          this.ultimoCodigoRechazado = '';
+        }
+      }, 3000);
+    }
+  }
+
+  buscarClientaManualmente(): void {
+    this.cerrarEscanerQr();
+    this.pestanaActiva.set('atenciones');
+    setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
   }
 
   cerrarEscanerQr(): void {
@@ -295,6 +406,8 @@ export class PanelAdmin {
       this.streamQr.getTracks().forEach((t) => t.stop());
       this.streamQr = null;
     }
+    this.procesandoQr = false;
+    this.iniciandoCamara.set(false);
     this.escanerQrAbierto.set(false);
   }
 
@@ -457,6 +570,7 @@ export class PanelAdmin {
     this.precioInput = '';
     this.precioAproximado = false;
     this.duracionMinutosInput = 60;
+    this.beneficiosTexto = 'Beneficio por definir';
     this.servicioEditando.set({
       id: `srv-${Date.now()}`,
       nombre: '',
@@ -484,6 +598,7 @@ export class PanelAdmin {
     this.precioInput = monto > 0 ? monto.toLocaleString('es-CL') : '';
     this.precioAproximado = Boolean(srv.precioAproximado || srv.precioTexto.toLowerCase().includes('aprox'));
     this.duracionMinutosInput = srv.duracionMinutos ?? null;
+    this.beneficiosTexto = srv.beneficios.join('\n');
     this.servicioEditando.set({ ...srv, beneficios: [...srv.beneficios] });
   }
 
@@ -542,10 +657,35 @@ export class PanelAdmin {
       form.descripcionCompleta = form.descripcionCorta || form.nombre;
     }
 
+    const imagen = form.imagenUrl.trim();
+    form.imagenUrl = imagen || this.tienda.servicios()[0]?.imagenUrl || '';
+    form.beneficios = this.beneficiosTexto
+      .split('\n')
+      .map((b) => b.trim())
+      .filter(Boolean);
+    if (form.beneficios.length === 0) {
+      form.beneficios = ['Beneficio por definir'];
+    }
+    form.cuidadoPrevio = form.cuidadoPrevio?.trim() || 'Por definir';
+    form.cuidadoPosterior = form.cuidadoPosterior?.trim() || 'Por definir';
+
     this.sincronizarEspecialidadServicio(form);
     this.tienda.guardarServicio(form);
     this.servicioEditando.set(null);
     this.mostrarAviso(true, `Servicio "${form.nombre}" guardado correctamente.`);
+  }
+
+  eliminarServicio(srv: Servicio): void {
+    const confirmado = window.confirm(
+      `¿Eliminar el servicio "${srv.nombre}"? Esta acción no se puede deshacer.`
+    );
+    if (!confirmado) return;
+
+    const res = this.tienda.eliminarServicio(srv.id);
+    this.mostrarAviso(res.exito, res.mensaje);
+    if (res.exito && this.servicioEditando()?.id === srv.id) {
+      this.servicioEditando.set(null);
+    }
   }
 
   restaurarDemo(): void {

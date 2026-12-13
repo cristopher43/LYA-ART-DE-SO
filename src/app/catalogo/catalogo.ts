@@ -13,22 +13,38 @@ export class Catalogo {
   readonly tienda = inject(TiendaAli);
   readonly categoriaSeleccionada = signal<'todas' | CategoriaCatalogo>('todas');
 
-  readonly categorias: { id: CategoriaCatalogo; etiqueta: string }[] = [
-    { id: 'unas', etiqueta: 'Uñas' },
-    { id: 'faciales', etiqueta: 'Tratamientos faciales' },
-    { id: 'masajes', etiqueta: 'Masajes' },
-    { id: 'maquillaje', etiqueta: 'Maquillaje' },
-    { id: 'pestanas', etiqueta: 'Pestañas' },
-  ];
-
-  readonly serviciosFiltrados = computed(() => {
-    const cat = this.categoriaSeleccionada();
-    const lista = this.tienda.serviciosActivos();
-    return cat === 'todas' ? lista : lista.filter((s) => s.categoria === cat);
+  /** Carpetas visibles: solo categorías con al menos un servicio activo. */
+  readonly categoriasConServicios = computed(() => {
+    const activos = this.tienda.serviciosActivos();
+    return this.tienda
+      .categoriasCatalogo()
+      .map((cat) => ({
+        ...cat,
+        total: activos.filter((s) => s.categoria === cat.id).length,
+      }))
+      .filter((cat) => cat.total > 0);
   });
 
-  readonly claseChipActivo =
-    'rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition sm:text-sm';
-  readonly claseChipInactivo =
-    'rounded-full bg-surface-container-low px-4 py-2 text-xs font-medium text-on-surface-variant transition hover:bg-surface-container sm:text-sm';
+  readonly gruposVisibles = computed(() => {
+    const filtro = this.categoriaSeleccionada();
+    const activos = this.tienda.serviciosActivos();
+    return this.categoriasConServicios()
+      .filter((cat) => filtro === 'todas' || cat.id === filtro)
+      .map((cat) => ({
+        ...cat,
+        servicios: activos.filter((s) => s.categoria === cat.id),
+      }))
+      .filter((grupo) => grupo.servicios.length > 0);
+  });
+
+  iconoCategoria(categoria: string): string {
+    const mapa: Record<string, string> = {
+      faciales: 'face_retouching_natural',
+      unas: 'back_hand',
+      masajes: 'spa',
+      pestanas: 'visibility',
+      maquillaje: 'brush',
+    };
+    return mapa[categoria] ?? 'auto_awesome';
+  }
 }

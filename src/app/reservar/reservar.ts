@@ -1,7 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Reserva } from '../modelos';
+import { CategoriaCatalogo, Reserva, Servicio } from '../modelos';
 import { TiendaAli } from '../tienda';
 import {
   DIAS_SEMANA,
@@ -43,9 +43,29 @@ export class Reservar {
   readonly reservaCreada = signal<Reserva | null>(null);
   readonly mensajeReserva = signal('');
   readonly datosCopiados = signal(false);
+  readonly categoriaSeleccionada = signal<CategoriaCatalogo>(
+    this.tienda.serviciosActivos()[0]?.categoria ?? 'faciales'
+  );
+  private readonly bloqueConfirmacion = viewChild<ElementRef<HTMLElement>>('confirmacion');
 
   readonly servicioSeleccionado = computed(
     () => this.tienda.serviciosActivos().find((s) => s.id === this.idServicio) ?? null
+  );
+
+  /** Carpetas visibles: solo categorías que tienen al menos un servicio activo. */
+  readonly categoriasConServicios = computed(() => {
+    const activos = this.tienda.serviciosActivos();
+    return this.tienda
+      .categoriasCatalogo()
+      .map((cat) => ({
+        ...cat,
+        total: activos.filter((s) => s.categoria === cat.id).length,
+      }))
+      .filter((cat) => cat.total > 0);
+  });
+
+  readonly serviciosDeCategoria = computed(() =>
+    this.tienda.serviciosActivos().filter((s) => s.categoria === this.categoriaSeleccionada())
   );
 
   readonly diasAbiertos = computed(() => this.tienda.horarios().filter((h) => h.estaAbierto));
@@ -65,9 +85,24 @@ export class Reservar {
 
   constructor() {
     const solicitado = this.ruta.snapshot.queryParamMap.get('servicio');
-    if (solicitado && this.tienda.serviciosActivos().some((s) => s.id === solicitado)) {
-      this.idServicio = solicitado;
+    const activos = this.tienda.serviciosActivos();
+    const inicial =
+      (solicitado ? activos.find((s) => s.id === solicitado) : undefined) ?? activos[0];
+    if (inicial) {
+      this.idServicio = inicial.id;
+      this.categoriaSeleccionada.set(inicial.categoria);
     }
+  }
+
+  seleccionarCategoria(categoria: CategoriaCatalogo): void {
+    this.categoriaSeleccionada.set(categoria);
+    const primero = this.serviciosDeCategoria()[0];
+    this.idServicio = primero?.id ?? '';
+  }
+
+  seleccionarServicio(servicio: Servicio): void {
+    this.idServicio = servicio.id;
+    this.categoriaSeleccionada.set(servicio.categoria);
   }
 
   ingresar(): void {
@@ -121,6 +156,16 @@ export class Reservar {
     this.mensajeReserva.set('');
     this.notas = '';
     this.reservaCreada.set(res.datos);
+
+    // La confirmación aparece arriba del formulario: llevamos la vista ahí
+    // para que la clienta no tenga que subir manualmente.
+    setTimeout(() => {
+      const bloque = this.bloqueConfirmacion()?.nativeElement;
+      if (!bloque) return;
+      const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      bloque.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'start' });
+      bloque.focus({ preventScroll: true });
+    });
   }
 
   nuevaSolicitud(): void {

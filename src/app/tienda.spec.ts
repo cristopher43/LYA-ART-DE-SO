@@ -35,8 +35,8 @@ describe('TiendaAli — reglas de negocio', () => {
   });
 
   it('permite iniciar sesión con el código exacto o el teléfono completo', () => {
-    expect(tienda.buscarClienta('ali-0001')?.codigo).toBe('ALI-0001');
-    expect(tienda.buscarClienta('+56987654321')?.codigo).toBe('ALI-0002');
+    expect(tienda.buscarClienta('as-0001')?.codigo).toBe('AS-0001');
+    expect(tienda.buscarClienta('+56987654321')?.codigo).toBe('AS-0002');
   });
 
   it('rechaza sellar una atención con un pago pendiente de revisión', () => {

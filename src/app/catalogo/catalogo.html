@@ -7,80 +7,130 @@
       Catálogo de servicios
     </h1>
     <p class="mt-2 text-sm leading-relaxed text-on-surface-variant sm:text-base">
-      Explora nuestras 5 especialidades. Cada atención realizada suma visitas en su tarjeta de fidelización correspondiente.
+      Explora nuestras especialidades como carpetas. Cada atención realizada suma visitas en su tarjeta
+      de fidelización correspondiente.
     </p>
   </div>
 
-  <!-- Filtros por las 5 categorías del informe -->
-  <div class="mt-7 flex flex-wrap gap-2">
+  <!-- Carpetas por categoría -->
+  <div class="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
     <button
       type="button"
       (click)="categoriaSeleccionada.set('todas')"
-      [class]="categoriaSeleccionada() === 'todas' ? claseChipActivo : claseChipInactivo"
+      class="flex flex-col items-start gap-1.5 rounded-2xl border p-3.5 text-left transition"
+      [class]="
+        categoriaSeleccionada() === 'todas'
+          ? 'border-primary bg-primary-container/35 shadow-xs'
+          : 'border-outline-variant/70 bg-surface hover:bg-surface-container-low'
+      "
     >
-      Todas
+      <span
+        class="material-symbols-outlined text-[24px]"
+        [class]="categoriaSeleccionada() === 'todas' ? 'text-primary' : 'text-on-surface-variant'"
+      >
+        {{ categoriaSeleccionada() === 'todas' ? 'folder_open' : 'folder' }}
+      </span>
+      <span class="text-sm font-semibold text-on-surface">Todas</span>
+      <span class="text-[11px] text-on-surface-variant">
+        {{ tienda.serviciosActivos().length }} servicios
+      </span>
     </button>
-    @for (cat of tienda.categoriasCatalogo(); track cat.id) {
+
+    @for (cat of categoriasConServicios(); track cat.id) {
       <button
         type="button"
         (click)="categoriaSeleccionada.set(cat.id)"
-        [class]="categoriaSeleccionada() === cat.id ? claseChipActivo : claseChipInactivo"
+        class="flex flex-col items-start gap-1.5 rounded-2xl border p-3.5 text-left transition"
+        [class]="
+          categoriaSeleccionada() === cat.id
+            ? 'border-primary bg-primary-container/35 shadow-xs'
+            : 'border-outline-variant/70 bg-surface hover:bg-surface-container-low'
+        "
       >
-        {{ cat.etiqueta }}
+        <span
+          class="material-symbols-outlined text-[24px]"
+          [class]="categoriaSeleccionada() === cat.id ? 'text-primary' : 'text-on-surface-variant'"
+        >
+          {{ categoriaSeleccionada() === cat.id ? 'folder_open' : 'folder' }}
+        </span>
+        <span class="text-sm font-semibold text-on-surface">{{ cat.etiqueta }}</span>
+        <span class="text-[11px] text-on-surface-variant">
+          {{ cat.total }} {{ cat.total === 1 ? 'servicio' : 'servicios' }}
+        </span>
       </button>
     }
   </div>
 
   <p class="mt-4 text-xs text-on-surface-variant">
-    Nota: Maquillaje y Pestañas aparecen como categorías diferenciadas en este catálogo y comparten la tarjeta de fidelización <strong>Belleza</strong> (sujeto a confirmación definitiva de Ali). No se incluyen servicios de podología.
+    Nota: Maquillaje y Pestañas aparecen como categorías diferenciadas en este catálogo y comparten la
+    tarjeta de fidelización <strong>Belleza</strong> (sujeto a confirmación definitiva del estudio). No se
+    incluyen servicios de podología.
   </p>
 
-  <!-- Grilla responsive -->
-  <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-    @for (srv of serviciosFiltrados(); track srv.id) {
-      <article class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs transition hover:shadow-md">
-        <img [src]="srv.imagenUrl" [alt]="srv.nombre" class="aspect-[16/10] w-full object-cover" />
-        <div class="flex flex-1 flex-col p-5">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="rounded-full bg-surface-container px-2.5 py-0.5 font-medium text-primary">
-              {{ tienda.obtenerEtiquetaCategoria(srv.categoria) }}
-            </span>
-            <span class="text-on-surface-variant">
-              Tarjeta: {{ tienda.obtenerProgramaPorEspecialidad(srv.especialidadFidelizacion).sufijoCodigo }}
-            </span>
-          </div>
+  <!-- Servicios agrupados por carpeta -->
+  @for (grupo of gruposVisibles(); track grupo.id) {
+    <section class="mt-9">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-container text-primary">
+          <span class="material-symbols-outlined text-[20px]">{{ iconoCategoria(grupo.id) }}</span>
+        </span>
+        <h2 class="font-serif text-2xl font-medium text-on-surface">{{ grupo.etiqueta }}</h2>
+        <span class="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+          {{ grupo.servicios.length }} {{ grupo.servicios.length === 1 ? 'servicio' : 'servicios' }}
+        </span>
+      </div>
 
-          <h2 class="mt-3 font-serif text-xl font-medium text-on-surface">{{ srv.nombre }}</h2>
-          <p class="mt-2 flex-1 text-sm leading-relaxed text-on-surface-variant">
-            {{ srv.descripcionCorta }}
-          </p>
+      <div class="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        @for (srv of grupo.servicios; track srv.id) {
+          <article class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs transition hover:shadow-md">
+            <img [src]="srv.imagenUrl" [alt]="srv.nombre" loading="lazy" class="aspect-[16/10] w-full object-cover" />
+            <div class="flex flex-1 flex-col p-5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="rounded-full bg-surface-container px-2.5 py-0.5 font-medium text-primary">
+                  {{ tienda.obtenerEtiquetaCategoria(srv.categoria) }}
+                </span>
+                <span class="text-on-surface-variant">
+                  Tarjeta: {{ tienda.obtenerProgramaPorEspecialidad(srv.especialidadFidelizacion).sufijoCodigo }}
+                </span>
+              </div>
 
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
-            <span class="flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px]">schedule</span>
-              {{ srv.duracionTexto }}
-            </span>
-            <span class="font-semibold text-on-surface">{{ srv.precioTexto }}</span>
-          </div>
+              <h3 class="mt-3 font-serif text-xl font-medium text-on-surface">{{ srv.nombre }}</h3>
+              <p class="mt-2 flex-1 text-sm leading-relaxed text-on-surface-variant">
+                {{ srv.descripcionCorta }}
+              </p>
 
-          <div class="mt-4 flex gap-2 border-t border-outline-variant/30 pt-4">
-            <a
-              [routerLink]="['/servicios', srv.id]"
-              class="flex-1 rounded-full bg-primary px-4 py-2 text-center text-xs font-semibold text-on-primary transition hover:bg-primary/90"
-            >
-              Ver detalle
-            </a>
-            <a
-              [routerLink]="['/reservar']"
-              [queryParams]="{ servicio: srv.id }"
-              class="inline-flex items-center justify-center gap-1 rounded-full bg-secondary-container px-4 py-2 text-xs font-semibold text-on-secondary-container transition hover:bg-secondary-fixed"
-            >
-              <span class="material-symbols-outlined text-[15px]">calendar_month</span>
-              Reservar
-            </a>
-          </div>
-        </div>
-      </article>
-    }
-  </div>
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+                <span class="flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[15px]">schedule</span>
+                  {{ srv.duracionTexto }}
+                </span>
+                <span class="font-semibold text-on-surface">{{ srv.precioTexto }}</span>
+              </div>
+
+              <div class="mt-4 flex gap-2 border-t border-outline-variant/30 pt-4">
+                <a
+                  [routerLink]="['/servicios', srv.id]"
+                  class="flex-1 rounded-full bg-primary px-4 py-2 text-center text-xs font-semibold text-on-primary transition hover:bg-primary/90"
+                >
+                  Ver detalle
+                </a>
+                <a
+                  [routerLink]="['/reservar']"
+                  [queryParams]="{ servicio: srv.id }"
+                  class="inline-flex items-center justify-center gap-1 rounded-full bg-secondary-container px-4 py-2 text-xs font-semibold text-on-secondary-container transition hover:bg-secondary-fixed"
+                >
+                  <span class="material-symbols-outlined text-[15px]">calendar_month</span>
+                  Reservar
+                </a>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  } @empty {
+    <p class="mt-10 rounded-2xl border border-dashed border-outline-variant p-8 text-center text-sm text-on-surface-variant">
+      No hay servicios disponibles en esta carpeta por ahora.
+    </p>
+  }
 </section>
