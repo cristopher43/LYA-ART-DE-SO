@@ -6,7 +6,7 @@ import {
   OnDestroy,
   inject,
 } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { BarraNavegacion } from './barra-navegacion/barra-navegacion';
 import { BotonWhatsapp } from './boton-whatsapp/boton-whatsapp';
 import { PantallaEntrada } from './pantalla-entrada/pantalla-entrada';
@@ -19,6 +19,7 @@ import { PiePagina } from './pie-pagina/pie-pagina';
   styleUrl: './app.css',
 })
 export class App implements AfterViewInit, OnDestroy {
+  readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly zone = inject(NgZone);
 
