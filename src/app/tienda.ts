@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { RealtimeChannel } from '@supabase/supabase-js';
 import {
   DbEspecialidad,
   DbHorarioAtencion,
@@ -98,10 +99,13 @@ export class TiendaAli {
   private readonly supabase = inject(SupabaseService);
   private readonly notificacion = inject(NotificacionService);
   private readonly estadoInicial = this.cargarEstado();
+  private canalContenidoPublico: RealtimeChannel | null = null;
+  private temporizadorRefrescoContenido: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     if (this.supabase.habilitado) {
       void this.cargarPublicoDesdeSupabase();
+      this.escucharContenidoPublicoEnVivo();
       void this.iniciarSesionSupabase();
     }
   }
@@ -128,6 +132,30 @@ export class TiendaAli {
 
   readonly idClientaActiva = signal<string | null>(this.leerSesionClienta());
   readonly adminAutenticado = signal<boolean>(false);
+
+  urlImagenPublica(ruta: string | null | undefined): string {
+    return this.supabase.urlImagenSitio(ruta);
+  }
+
+  async subirImagenAdmin(
+    archivo: File,
+    carpeta: 'servicios' | 'galeria'
+  ): Promise<ResultadoOperacion<{ ruta: string; url: string }>> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) {
+      return { exito: false, mensaje: 'Inicia sesión como administradora para subir imágenes.' };
+    }
+    try {
+      const datos = await this.supabase.subirImagenSitio(archivo, carpeta);
+      return { exito: true, mensaje: 'Imagen subida a Supabase.', datos };
+    } catch (error) {
+      return { exito: false, mensaje: `No se pudo subir la imagen a Supabase: ${error instanceof Error ? error.message : 'error desconocido'}` };
+    }
+  }
+
+  async eliminarImagenAdmin(ruta: string): Promise<void> {
+    if (!this.supabase.habilitado || !this.adminAutenticado() || !ruta || /^(https?:|data:|blob:)/i.test(ruta)) return;
+    await this.supabase.client.storage.from(this.supabase.bucketImagenesSitio).remove([ruta]);
+  }
 
   /** Precios y duraciones demo mientras se cargan los valores reales en Supabase. */
   private readonly preciosDemo: Record<string, { precio: number; duracion: number }> = {
@@ -1089,7 +1117,8 @@ export class TiendaAli {
 
   async guardarImagenGaleria(entrada: ImagenGaleria): Promise<ResultadoOperacion<ImagenGaleria>> {
     if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para editar la galería.' };
-    if (!entrada.titulo.trim() || !/^https:\/\//i.test(entrada.imagenUrl.trim())) return { exito: false, mensaje: 'Agrega un título y una URL de imagen https pública.' };
+    if (!entrada.titulo.trim() || !entrada.imagenUrl.trim()) return { exito: false, mensaje: 'Agrega un título y sube una imagen desde tu dispositivo.' };
+    if (!entrada.imagenUrl.startsWith('galeria/')) return { exito: false, mensaje: 'Selecciona una foto de este dispositivo para subirla a Supabase Storage.' };
     const { data: especialidad } = await this.supabase.client.from('especialidades').select('id').eq('slug', entrada.categoria).maybeSingle();
     const fila = { titulo: entrada.titulo.trim(), ruta_archivo: entrada.imagenUrl.trim(), texto_alternativo: entrada.titulo.trim(), esta_publicado: entrada.publicada ?? entrada.autorizada, muestra_clienta: false, especialidad_id: especialidad?.id ?? null, orden: this.galeria().length };
     const consulta = entrada.id
@@ -1104,8 +1133,10 @@ export class TiendaAli {
 
   async eliminarImagenGaleria(id: string): Promise<ResultadoOperacion> {
     if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para eliminar imágenes.' };
+    const actual = this.galeria().find((imagen) => imagen.id === id);
     const { error } = await this.supabase.client.from('imagenes_galeria').delete().eq('id', id);
     if (error) return { exito: false, mensaje: `No se pudo eliminar la imagen: ${error.message}` };
+    if (actual) await this.eliminarImagenAdmin(actual.imagenUrl);
     this.galeria.update((lista) => lista.filter((g) => g.id !== id));
     return { exito: true, mensaje: 'Imagen eliminada.' };
   }
@@ -1991,19 +2022,6 @@ export class TiendaAli {
     return valor;
   }
 
-  private normalizarServiciosLocales(servicios: unknown): Servicio[] {
-    if (!Array.isArray(servicios)) return this.limpiarAli(SERVICIOS_INICIALES);
-    return servicios.map((item) => {
-      const legado = item as Servicio & { descripcionCorta?: string; descripcionCompleta?: string };
-      return {
-        ...this.limpiarAli(legado),
-        descripcion:
-          legado.descripcion || legado.descripcionCompleta || legado.descripcionCorta || legado.nombre || '',
-        especialidadFidelizacion: legado.especialidadFidelizacion ?? null,
-      };
-    });
-  }
-
   private leerSesionClienta(): string | null {
     try {
       const id = localStorage.getItem(CLAVE_SESION_CLIENTA);
@@ -2020,7 +2038,7 @@ export class TiendaAli {
       const guardado = localStorage.getItem(CLAVE_ALMACENAMIENTO);
       if (guardado) {
         const parcial = JSON.parse(guardado) as Partial<EstadoPersistido>;
-        const { configuracion: _configuracion, testimonios: _testimonios, galeria: _galeria, preguntas: _preguntas, horarios: _horarios, ...estadoLocal } = parcial;
+        const { configuracion: _configuracion, servicios: _servicios, testimonios: _testimonios, galeria: _galeria, preguntas: _preguntas, horarios: _horarios, ...estadoLocal } = parcial;
         localStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(estadoLocal));
         return {
           configuracion: base.configuracion,
@@ -2029,7 +2047,7 @@ export class TiendaAli {
             base.configuracionApp,
           ),
           programas: this.limpiarAli(parcial.programas ?? base.programas),
-          servicios: this.normalizarServiciosLocales(parcial.servicios ?? base.servicios),
+          servicios: base.servicios,
           clientas: this.limpiarAli(parcial.clientas ?? base.clientas),
           tarjetas: this.limpiarAli(parcial.tarjetas ?? base.tarjetas),
           atenciones: this.limpiarAli(parcial.atenciones ?? base.atenciones),
@@ -2234,6 +2252,30 @@ export class TiendaAli {
     } catch {
       // Si falla la lectura remota, se mantienen los datos iniciales locales.
     }
+  }
+
+  private escucharContenidoPublicoEnVivo(): void {
+    this.canalContenidoPublico = this.supabase.client
+      .channel('contenido-publico-en-vivo')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'servicios' },
+        () => this.programarRefrescoContenidoPublico()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'imagenes_galeria' },
+        () => this.programarRefrescoContenidoPublico()
+      )
+      .subscribe();
+  }
+
+  private programarRefrescoContenidoPublico(): void {
+    if (this.temporizadorRefrescoContenido) clearTimeout(this.temporizadorRefrescoContenido);
+    this.temporizadorRefrescoContenido = setTimeout(() => {
+      this.temporizadorRefrescoContenido = null;
+      void this.cargarPublicoDesdeSupabase();
+    }, 150);
   }
 
   agregarTestimonio(entrada: {
@@ -2536,7 +2578,6 @@ export class TiendaAli {
       const payload: Partial<EstadoPersistido> = {
         configuracionApp: this.configuracionApp(),
         programas: this.programas(),
-        servicios: this.servicios(),
         clientas: this.clientas(),
         tarjetas: this.tarjetas(),
         atenciones: this.atenciones(),

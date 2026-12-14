@@ -1096,26 +1096,15 @@
                   <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary/15 px-4 py-2 text-xs font-semibold text-primary hover:bg-primary/25">
                     <span class="material-symbols-outlined text-[16px]">upload</span>
                     Subir foto desde celular o PC
-                    <input
-                      type="file"
-                      accept="image/*"
-                      (change)="subirFotoServicio($event)"
-                      class="hidden"
-                    />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" (change)="subirFotoServicio($event)" class="hidden" />
                   </label>
-                  <input
-                    type="url"
-                    [(ngModel)]="formSrv.imagenUrl"
-                    placeholder="O pega un enlace https://..."
-                    class="min-w-[200px] flex-1 rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
-                  />
                 </div>
                 <p class="mt-1 text-[11px] text-on-surface-variant">
-                  Sube una foto directo desde tu galería o pega un enlace. Si lo dejas vacío se usará la imagen principal del catálogo.
+                  Selecciona una foto JPG, PNG o WebP desde el dispositivo. Se guardará en Supabase al guardar el servicio (máximo 6 MB).
                 </p>
-                @if (formSrv.imagenUrl) {
+                @if (fotoServicioPreview || formSrv.imagenUrl) {
                   <img
-                    [src]="formSrv.imagenUrl"
+                    [src]="fotoServicioPreview || tienda.urlImagenPublica(formSrv.imagenUrl)"
                     alt="Vista previa de la imagen del servicio"
                     class="mt-2 h-28 w-full max-w-xs rounded-xl object-cover"
                   />
@@ -1153,8 +1142,8 @@
               </label>
 
               <div class="flex flex-wrap gap-2 sm:col-span-2">
-                <button type="button" (click)="guardarFormularioServicio()" class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary">Guardar servicio</button>
-                <button type="button" (click)="servicioEditando.set(null)" class="rounded-full px-4 py-2 text-xs text-on-surface-variant">Cancelar</button>
+                <button type="button" (click)="guardarFormularioServicio()" [disabled]="subiendoFotoServicio()" class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary disabled:opacity-50">{{ subiendoFotoServicio() ? 'Subiendo foto…' : 'Guardar servicio' }}</button>
+                <button type="button" (click)="cancelarEdicionServicio()" class="rounded-full px-4 py-2 text-xs text-on-surface-variant">Cancelar</button>
               </div>
             </div>
           }
@@ -1162,7 +1151,7 @@
           <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @for (srv of tienda.servicios(); track srv.id) {
               <article class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface">
-                <img [src]="srv.imagenUrl" [alt]="srv.nombre" loading="lazy" class="h-36 w-full object-cover" />
+                <img [src]="tienda.urlImagenPublica(srv.imagenUrl)" [alt]="srv.nombre" loading="lazy" class="h-36 w-full object-cover" />
                 <div class="flex flex-1 flex-col p-4">
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span class="rounded-full bg-primary-container/50 px-2.5 py-1 text-[11px] font-semibold text-primary">
@@ -1264,22 +1253,23 @@
 
         <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 class="font-serif text-xl font-medium text-on-surface">Galería</h2><p class="mt-1 text-xs text-on-surface-variant">Usa enlaces públicos https de imágenes. La ficha se guarda en Supabase.</p></div>
+            <div><h2 class="font-serif text-xl font-medium text-on-surface">Galería</h2><p class="mt-1 text-xs text-on-surface-variant">Sube fotos desde este dispositivo. Las imágenes y fichas se guardan en Supabase.</p></div>
             <button type="button" (click)="nuevaImagenGaleria()" class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary">+ Agregar imagen</button>
           </div>
           @if (imagenGaleriaEditando(); as imagenForm) {
             <div class="mt-4 grid gap-2 rounded-2xl bg-surface-container-low p-4 sm:grid-cols-2">
               <input [(ngModel)]="imagenForm.titulo" placeholder="Título" class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
-              <input type="url" [(ngModel)]="imagenForm.imagenUrl" placeholder="URL pública https://..." class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm" />
+              <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"><span class="material-symbols-outlined text-[18px]">upload</span>{{ fotoGaleriaSeleccionada?.name || (imagenForm.imagenUrl ? 'Cambiar foto' : 'Elegir foto del dispositivo') }}<input type="file" accept="image/jpeg,image/png,image/webp" (change)="seleccionarFotoGaleria($event)" class="hidden" /></label>
+              @if (fotoGaleriaPreview || imagenForm.imagenUrl) { <img [src]="fotoGaleriaPreview || tienda.urlImagenPublica(imagenForm.imagenUrl)" [alt]="imagenForm.titulo || 'Vista previa'" class="h-20 w-20 rounded-xl object-cover" /> }
               <select [(ngModel)]="imagenForm.categoria" class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"><option value="faciales">Faciales</option><option value="unas">Uñas</option><option value="masajes">Masajes</option><option value="maquillaje">Maquillaje</option><option value="pestanas">Pestañas</option></select>
               <label class="flex items-center gap-2 text-xs"><input type="checkbox" [(ngModel)]="imagenForm.publicada" /> Publicada</label>
-              <div class="flex gap-2"><button type="button" (click)="guardarImagenGaleriaAdmin()" class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary">Guardar</button><button type="button" (click)="imagenGaleriaEditando.set(null)" class="rounded-full border border-outline-variant px-4 py-2 text-xs">Cancelar</button></div>
+              <div class="flex gap-2"><button type="button" (click)="guardarImagenGaleriaAdmin()" [disabled]="subiendoFotoGaleria()" class="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary disabled:opacity-50">{{ subiendoFotoGaleria() ? 'Subiendo…' : 'Guardar' }}</button><button type="button" (click)="cancelarImagenGaleria()" class="rounded-full border border-outline-variant px-4 py-2 text-xs">Cancelar</button></div>
             </div>
           }
           <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             @for (imagen of tienda.galeria(); track imagen.id) {
               <article class="flex items-center gap-3 rounded-xl bg-surface-container-low/60 p-3 text-xs">
-                <img [src]="imagen.imagenUrl" [alt]="imagen.titulo" class="h-14 w-14 rounded-lg object-cover" />
+                <img [src]="tienda.urlImagenPublica(imagen.imagenUrl)" [alt]="imagen.titulo" class="h-14 w-14 rounded-lg object-cover" />
                 <div class="min-w-0 flex-1"><p class="truncate font-semibold">{{ imagen.titulo }}</p><p>{{ imagen.publicada === false ? 'Oculta' : 'Visible' }}</p></div>
                 <button type="button" (click)="editarImagenGaleria(imagen)" class="rounded-full border border-outline-variant px-3 py-1">Editar</button>
                 <button type="button" (click)="borrarImagenGaleria(imagen.id)" class="rounded-full border border-error/40 px-3 py-1 text-error">Eliminar</button>

@@ -85,7 +85,7 @@
     <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       @for (srv of tienda.serviciosDestacados(); track srv.id) {
         <article class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs transition hover:shadow-md">
-          <img [src]="srv.imagenUrl" [alt]="srv.nombre" class="aspect-[16/10] w-full object-cover" />
+          <img [src]="tienda.urlImagenPublica(srv.imagenUrl)" [alt]="srv.nombre" class="aspect-[16/10] w-full object-cover" />
           <div class="flex flex-1 flex-col p-5">
             <div class="flex items-center justify-between text-xs">
               <span class="rounded-full bg-surface-container px-2.5 py-0.5 font-medium text-primary">
@@ -239,7 +239,7 @@
         @for (img of tienda.galeriaAutorizada().slice(0, 6); track img.id) {
           <a routerLink="/galeria" class="group overflow-hidden rounded-2xl bg-surface-container-lowest">
             <img
-              [src]="img.imagenUrl"
+              [src]="tienda.urlImagenPublica(img.imagenUrl)"
               [alt]="img.titulo"
               class="aspect-square w-full object-cover transition duration-300 group-hover:scale-105"
             />

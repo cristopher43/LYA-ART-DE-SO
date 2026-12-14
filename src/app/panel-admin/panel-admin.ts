@@ -96,9 +96,15 @@ export class PanelAdmin {
   correoNuevaClienta = '';
 
   readonly servicioEditando = signal<Servicio | null>(null);
+  readonly subiendoFotoServicio = signal(false);
+  fotoServicioSeleccionada: File | null = null;
+  fotoServicioPreview = '';
   readonly testimonioEditando = signal<Testimonio | null>(null);
   readonly preguntaEditando = signal<PreguntaFrecuente | null>(null);
   readonly imagenGaleriaEditando = signal<ImagenGaleria | null>(null);
+  readonly subiendoFotoGaleria = signal(false);
+  fotoGaleriaSeleccionada: File | null = null;
+  fotoGaleriaPreview = '';
   categoriaNuevaTexto = '';
   precioInput = '';
   precioAproximado = false;
@@ -456,26 +462,23 @@ export class PanelAdmin {
   subirFotoServicio(evento: Event): void {
     const input = evento.target as HTMLInputElement;
     const archivo = input.files?.[0];
-    const form = this.servicioEditando();
-    if (!archivo || !form) return;
+    if (!archivo || !this.servicioEditando()) return;
+    this.limpiarPreviewFotoServicio();
+    this.fotoServicioSeleccionada = archivo;
+    this.fotoServicioPreview = URL.createObjectURL(archivo);
+    this.mostrarAviso(true, 'Vista previa lista. La foto se subirá a Supabase al guardar el servicio.');
+  }
 
-    const lector = new FileReader();
-    lector.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxAncho = 800;
-        const escala = img.width > maxAncho ? maxAncho / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * escala);
-        canvas.height = Math.round(img.height * escala);
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        form.imagenUrl = canvas.toDataURL('image/jpeg', 0.82);
-        this.mostrarAviso(true, 'Foto cargada correctamente.');
-      };
-      img.src = String(lector.result);
-    };
-    lector.readAsDataURL(archivo);
+  private limpiarPreviewFotoServicio(): void {
+    if (this.fotoServicioPreview.startsWith('blob:')) URL.revokeObjectURL(this.fotoServicioPreview);
+    this.fotoServicioSeleccionada = null;
+    this.fotoServicioPreview = '';
+  }
+
+  private limpiarPreviewFotoGaleria(): void {
+    if (this.fotoGaleriaPreview.startsWith('blob:')) URL.revokeObjectURL(this.fotoGaleriaPreview);
+    this.fotoGaleriaSeleccionada = null;
+    this.fotoGaleriaPreview = '';
   }
 
   nuevaTarjetaNombre = '';
@@ -700,6 +703,7 @@ export class PanelAdmin {
   }
 
   abrirFormularioNuevoServicio(): void {
+    this.limpiarPreviewFotoServicio();
     this.categoriaNuevaTexto = '';
     this.precioInput = '';
     this.precioAproximado = false;
@@ -719,13 +723,14 @@ export class PanelAdmin {
       precioAproximado: false,
       cuidadoPrevio: 'Por definir',
       cuidadoPosterior: 'Por definir',
-      imagenUrl: this.tienda.servicios()[0]?.imagenUrl ?? '',
+      imagenUrl: '',
       destacado: false,
       activo: true,
     });
   }
 
   editarServicio(srv: Servicio): void {
+    this.limpiarPreviewFotoServicio();
     this.categoriaNuevaTexto = '';
     const monto = srv.precioClp ?? Number(srv.precioTexto.replace(/\D/g, ''));
     this.precioInput = monto > 0 ? monto.toLocaleString('es-CL') : '';
@@ -733,6 +738,11 @@ export class PanelAdmin {
     this.duracionMinutosInput = srv.duracionMinutos ?? null;
     this.beneficiosTexto = srv.beneficios.join('\n');
     this.servicioEditando.set({ ...srv, beneficios: [...srv.beneficios] });
+  }
+
+  cancelarEdicionServicio(): void {
+    this.limpiarPreviewFotoServicio();
+    this.servicioEditando.set(null);
   }
 
   alEscribirPrecio(valor: string): void {
@@ -747,6 +757,12 @@ export class PanelAdmin {
   async guardarFormularioServicio(): Promise<void> {
     const form = this.servicioEditando();
     if (!form) return;
+    if (this.subiendoFotoServicio()) return;
+    const imagenAnterior = form.imagenUrl;
+    if (/^data:/i.test(imagenAnterior) && !this.fotoServicioSeleccionada) {
+      this.mostrarAviso(false, 'Vuelve a seleccionar esta foto para guardarla en Supabase Storage.');
+      return;
+    }
     if (!form.nombre.trim()) {
       this.mostrarAviso(false, 'Ingresa el nombre del servicio antes de guardar.');
       return;
@@ -775,8 +791,23 @@ export class PanelAdmin {
 
     form.descripcion = form.descripcion.trim() || form.nombre.trim();
 
-    const imagen = form.imagenUrl.trim();
-    form.imagenUrl = imagen || this.tienda.servicios()[0]?.imagenUrl || '';
+    form.imagenUrl = form.imagenUrl.trim();
+    if (this.fotoServicioSeleccionada) {
+      this.subiendoFotoServicio.set(true);
+      const subida = await this.tienda.subirImagenAdmin(this.fotoServicioSeleccionada, 'servicios');
+      if (!subida.exito || !subida.datos) {
+        this.subiendoFotoServicio.set(false);
+        this.mostrarAviso(false, subida.mensaje);
+        return;
+      }
+      form.imagenUrl = subida.datos.ruta;
+      this.limpiarPreviewFotoServicio();
+    }
+    if (!form.imagenUrl) {
+      this.mostrarAviso(false, 'Selecciona una foto desde el dispositivo para el servicio.');
+      return;
+    }
+    this.subiendoFotoServicio.set(true);
     form.beneficios = this.beneficiosTexto
       .split('\n')
       .map((b) => b.trim())
@@ -788,11 +819,14 @@ export class PanelAdmin {
     form.cuidadoPosterior = form.cuidadoPosterior?.trim() || 'Por definir';
 
     const resultado = await this.tienda.guardarServicio(form);
+    this.subiendoFotoServicio.set(false);
     if (!resultado.exito) {
       this.mostrarAviso(false, `No se guardó el servicio: ${resultado.mensaje}`);
       return;
     }
+    if (imagenAnterior && imagenAnterior !== form.imagenUrl) void this.tienda.eliminarImagenAdmin(imagenAnterior);
     this.servicioEditando.set(null);
+    this.limpiarPreviewFotoServicio();
     this.mostrarAviso(true, `Servicio "${form.nombre}" guardado correctamente.`);
   }
 
@@ -954,7 +988,10 @@ export class PanelAdmin {
 
   editarTestimonio(item: Testimonio): void { this.testimonioEditando.set({ ...item }); }
   editarPregunta(item: PreguntaFrecuente): void { this.preguntaEditando.set({ ...item }); }
-  editarImagenGaleria(item: ImagenGaleria): void { this.imagenGaleriaEditando.set({ ...item }); }
+  editarImagenGaleria(item: ImagenGaleria): void {
+    this.limpiarPreviewFotoGaleria();
+    this.imagenGaleriaEditando.set({ ...item });
+  }
 
   async cambiarHorario(horario: import('../modelos').HorarioAtencion, campo: 'abreALas' | 'cierraALas', valor: string): Promise<void> {
     const res = await this.tienda.guardarHorario({ ...horario, [campo]: valor });
@@ -996,15 +1033,48 @@ export class PanelAdmin {
   }
 
   nuevaImagenGaleria(): void {
+    this.limpiarPreviewFotoGaleria();
     this.imagenGaleriaEditando.set({ id: '', titulo: '', categoria: 'faciales', imagenUrl: '', autorizada: true, publicada: true });
+  }
+
+  cancelarImagenGaleria(): void {
+    this.limpiarPreviewFotoGaleria();
+    this.imagenGaleriaEditando.set(null);
+  }
+
+  seleccionarFotoGaleria(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    if (!archivo || !this.imagenGaleriaEditando()) return;
+    this.limpiarPreviewFotoGaleria();
+    this.fotoGaleriaSeleccionada = archivo;
+    this.fotoGaleriaPreview = URL.createObjectURL(archivo);
   }
 
   async guardarImagenGaleriaAdmin(): Promise<void> {
     const item = this.imagenGaleriaEditando();
     if (!item) return;
+    if (this.subiendoFotoGaleria()) return;
+    const imagenAnterior = item.imagenUrl;
+    if (this.fotoGaleriaSeleccionada) {
+      this.subiendoFotoGaleria.set(true);
+      const subida = await this.tienda.subirImagenAdmin(this.fotoGaleriaSeleccionada, 'galeria');
+      if (!subida.exito || !subida.datos) {
+        this.subiendoFotoGaleria.set(false);
+        this.mostrarRes(subida);
+        return;
+      }
+      item.imagenUrl = subida.datos.ruta;
+      this.limpiarPreviewFotoGaleria();
+    }
+    this.subiendoFotoGaleria.set(true);
     const res = await this.tienda.guardarImagenGaleria(item);
+    this.subiendoFotoGaleria.set(false);
     this.mostrarRes(res);
-    if (res.exito) this.imagenGaleriaEditando.set(null);
+    if (res.exito) {
+      if (imagenAnterior && imagenAnterior !== item.imagenUrl) void this.tienda.eliminarImagenAdmin(imagenAnterior);
+      this.cancelarImagenGaleria();
+    }
   }
 
   async borrarImagenGaleria(id: string): Promise<void> {
