@@ -58,6 +58,14 @@
         >
           {{ enviandoAccesoAdmin() ? 'Ingresando…' : 'Ingresar al panel' }}
         </button>
+        <button
+          type="button"
+          (click)="enviarRecuperacionAdmin()"
+          [disabled]="enviandoRecuperacionAdmin()"
+          class="w-full rounded-full border border-outline-variant px-6 py-2.5 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low"
+        >
+          {{ enviandoRecuperacionAdmin() ? 'Enviando correo…' : 'Olvidé mi contraseña' }}
+        </button>
       </form>
 
       <p class="mt-5 rounded-xl bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface-variant">

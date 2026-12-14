@@ -78,5 +78,11 @@ export const routes: Routes = [
     loadComponent: () => import('./panel-admin/panel-admin').then((m) => m.PanelAdmin),
     title: 'Panel Administrativo — Art de Soi',
   },
+  {
+    path: 'restablecer-contrasena',
+    loadComponent: () =>
+      import('./restablecer-contrasena/restablecer-contrasena').then((m) => m.RestablecerContrasena),
+    title: 'Crear contraseña nueva — Art de Soi',
+  },
   { path: '**', redirectTo: '' },
 ];

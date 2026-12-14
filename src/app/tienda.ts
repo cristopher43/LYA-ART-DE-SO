@@ -410,6 +410,67 @@ export class TiendaAli {
     }
   }
 
+  async solicitarRecuperacionAdmin(correo: string): Promise<{ exito: boolean; mensaje: string }> {
+    if (!this.supabase.habilitado) {
+      return { exito: false, mensaje: 'La recuperación requiere conexión con Supabase.' };
+    }
+    const email = correo.trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      return { exito: false, mensaje: 'Ingresa el correo de la cuenta administradora.' };
+    }
+
+    try {
+      const { error } = await this.supabase.client.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/restablecer-contrasena`,
+      });
+      if (error) {
+        const mensaje = error.message.toLowerCase();
+        if (mensaje.includes('rate limit') || mensaje.includes('over_email_send_rate_limit')) {
+          return {
+            exito: false,
+            mensaje: 'Supabase limitó temporalmente el envío de correos. Espera un rato y vuelve a intentarlo.',
+          };
+        }
+        return { exito: false, mensaje: 'No se pudo enviar el correo de recuperación. Inténtalo más tarde.' };
+      }
+      return {
+        exito: true,
+        mensaje: 'Si el correo pertenece a una cuenta administradora, recibirás un enlace para crear una contraseña nueva.',
+      };
+    } catch {
+      return { exito: false, mensaje: 'No se pudo enviar el correo de recuperación. Inténtalo más tarde.' };
+    }
+  }
+
+  async puedeCambiarContrasenaAdmin(): Promise<boolean> {
+    if (!this.supabase.habilitado) return false;
+    try {
+      const { data, error } = await this.supabase.client.auth.getUser();
+      if (error || !data.user) return false;
+      return await this.verificarPerfilAdministrador(data.user.id);
+    } catch {
+      return false;
+    }
+  }
+
+  async actualizarContrasenaAdmin(clave: string): Promise<{ exito: boolean; mensaje: string }> {
+    if (clave.length < 8) {
+      return { exito: false, mensaje: 'La contraseña debe tener al menos 8 caracteres.' };
+    }
+    if (!(await this.puedeCambiarContrasenaAdmin())) {
+      return { exito: false, mensaje: 'El enlace no es válido o ya venció. Solicita uno nuevo desde el panel admin.' };
+    }
+    try {
+      const { error } = await this.supabase.client.auth.updateUser({ password: clave });
+      if (error) {
+        return { exito: false, mensaje: 'No se pudo actualizar la contraseña. Solicita un enlace nuevo e inténtalo otra vez.' };
+      }
+      return { exito: true, mensaje: 'Contraseña actualizada. Ya puedes ingresar al panel administrativo.' };
+    } catch {
+      return { exito: false, mensaje: 'No se pudo actualizar la contraseña. Solicita un enlace nuevo e inténtalo otra vez.' };
+    }
+  }
+
   async cerrarSesionAdmin(): Promise<void> {
     this.adminAutenticado.set(false);
     try {

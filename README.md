@@ -61,6 +61,8 @@ El archivo [`supabase/changes/catalogo_admin.sql`](supabase/changes/catalogo_adm
 
 Las funciones administrativas verifican la sesión y el perfil activo. Para poder ingresar al panel, la cuenta debe existir en **Supabase Auth** y tener un perfil activo en `public.perfiles_administradores` asociado al mismo ID de usuario. La contraseña se administra mediante Auth, no con consultas SQL sobre tablas internas ni con cambios en el frontend. Si la recuperación por correo alcanza su límite, espera o configura un proveedor SMTP propio en Supabase.
 
+La recuperación se inicia desde **Olvidé mi contraseña** en `/admin`. El enlace vuelve a `/restablecer-contrasena`, donde se verifica que la sesión corresponda a un perfil administrador activo antes de permitir el cambio.
+
 ## Rutas principales
 
 | Ruta | Página |
@@ -80,6 +82,7 @@ Las funciones administrativas verifican la sesión y el perfil activo. Para pode
 | `/mi-cuenta` | Cuenta de clienta |
 | `/fidelizacion` | Tarjetas de fidelización |
 | `/admin` | Panel administrativo |
+| `/restablecer-contrasena` | Recuperación de contraseña admin |
 
 Las rutas y sus nombres se mantienen en `src/app/app.routes.ts`.
 

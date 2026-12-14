@@ -70,6 +70,7 @@ export class PanelAdmin {
   correoAdmin = '';
   claveAdmin = '';
   readonly enviandoAccesoAdmin = signal(false);
+  readonly enviandoRecuperacionAdmin = signal(false);
   readonly errorIngreso = signal('');
   readonly pestanaActiva = signal<PestanaAdmin>('resumen');
   readonly mensajeEstado = signal('');
@@ -218,10 +219,24 @@ export class PanelAdmin {
       this.estadoExito.set(resultado.exito);
       if (resultado.exito) this.claveAdmin = '';
     } catch {
-      this.errorIngreso.set('No se pudo enviar el enlace. Inténtalo nuevamente.');
+      this.errorIngreso.set('No se pudo iniciar sesión. Inténtalo nuevamente.');
       this.estadoExito.set(false);
     } finally {
       this.enviandoAccesoAdmin.set(false);
+    }
+  }
+
+  async enviarRecuperacionAdmin(): Promise<void> {
+    this.enviandoRecuperacionAdmin.set(true);
+    try {
+      const resultado = await this.tienda.solicitarRecuperacionAdmin(this.correoAdmin);
+      this.errorIngreso.set(resultado.mensaje);
+      this.estadoExito.set(resultado.exito);
+    } catch {
+      this.errorIngreso.set('No se pudo enviar el correo de recuperación. Inténtalo más tarde.');
+      this.estadoExito.set(false);
+    } finally {
+      this.enviandoRecuperacionAdmin.set(false);
     }
   }
 
