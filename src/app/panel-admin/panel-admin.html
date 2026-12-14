@@ -9,44 +9,45 @@
         Panel administrativo
       </h1>
       <p class="mt-2 text-sm text-on-surface-variant">
-        Ingresa tu clave administrativa para gestionar clientas, atenciones, tarjetas, recompensas y contenidos del sitio.
+        Te enviaremos un enlace seguro al correo autorizado para gestionar el sitio.
       </p>
 
       <form (ngSubmit)="ingresarAdmin()" class="mt-6 space-y-4">
         <div>
-          <label for="clave-admin" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-            Clave de acceso
+          <label for="correo-admin" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+            Correo de administración
           </label>
           <input
-            id="clave-admin"
-            type="password"
-            [(ngModel)]="claveAcceso"
-            name="claveAcceso"
-            autocomplete="current-password"
+            id="correo-admin"
+            type="email"
+            [(ngModel)]="correoAdmin"
+            name="correoAdmin"
+            autocomplete="email"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="Ingresa clave"
+            required
+            placeholder="nombre@correo.com"
             class="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         @if (errorIngreso()) {
-          <p class="rounded-xl bg-error-container px-3.5 py-2.5 text-xs font-medium text-on-error-container">
+          <p class="rounded-xl px-3.5 py-2.5 text-xs font-medium" [class.bg-error-container]="!estadoExito()" [class.text-on-error-container]="!estadoExito()" [class.bg-surface-container-low]="estadoExito()" [class.text-on-surface]="estadoExito()" role="status" aria-live="polite">
             {{ errorIngreso() }}
           </p>
         }
 
         <button
           type="submit"
+          [disabled]="enviandoAccesoAdmin()"
           class="w-full rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary/90"
         >
-          Ingresar al panel
+          {{ enviandoAccesoAdmin() ? 'Enviando enlace…' : 'Enviar enlace de acceso' }}
         </button>
       </form>
 
       <p class="mt-5 rounded-xl bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface-variant">
-        Acceso exclusivo para administración. La clave no se muestra en pantalla ni queda escrita en el
-        código del sitio.
+        Solo las cuentas habilitadas como administradoras pueden ingresar. El enlace es de un solo uso.
       </p>
     </div>
   } @else {
@@ -1148,7 +1149,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2">
                   <button type="button" (click)="editarServicio(srv)" class="rounded-full border border-outline-variant bg-surface px-3 py-1 font-medium">Editar</button>
-                  <button type="button" (click)="tienda.alternarVisibilidadServicio(srv.id)" class="rounded-full bg-surface-container px-3 py-1 font-medium">
+                  <button type="button" (click)="alternarServicio(srv)" class="rounded-full bg-surface-container px-3 py-1 font-medium">
                     {{ srv.activo ? 'Ocultar' : 'Mostrar' }}
                   </button>
                   <button type="button" (click)="eliminarServicio(srv)" class="rounded-full border border-error/40 px-3 py-1 font-medium text-error">

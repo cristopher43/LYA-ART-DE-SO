@@ -70,8 +70,8 @@ export interface DbEspecialidad {
 
 export interface DbServicio {
   id: DbUuid;
-  especialidad_id: DbUuid | null;
-  categoria?: string | null;
+  especialidad_id: DbUuid;
+  tarjeta_fidelizacion_id: DbUuid | null;
   nombre: string;
   resumen: string | null;
   descripcion: string | null;

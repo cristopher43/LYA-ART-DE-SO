@@ -384,44 +384,36 @@ export class TiendaAli {
     }
   }
 
-  iniciarSesionAdmin(clave: string): Promise<boolean> {
-    return this.validarClaveAdmin(clave).then((valida) => {
-      if (!valida) return false;
-      this.adminAutenticado.set(true);
-      this.registrarLog(
-        'Inicio de sesión admin',
-        'El equipo ingresó al panel administrativo.',
-        'Administración'
-      );
-      return true;
-    });
+  async solicitarAccesoAdmin(correo: string): Promise<{ exito: boolean; mensaje: string }> {
+    if (!this.supabase.habilitado) {
+      return { exito: false, mensaje: 'El acceso administrativo requiere conexión con Supabase.' };
+    }
+    const email = correo.trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      return { exito: false, mensaje: 'Ingresa un correo electrónico válido.' };
+    }
+    try {
+      const { error } = await this.supabase.client.auth.signInWithOtp({
+        email,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: `${window.location.origin}/admin`,
+        },
+      });
+      if (error) throw error;
+    } catch {
+      return { exito: false, mensaje: 'No se pudo enviar el enlace. Verifica el correo e inténtalo nuevamente.' };
+    }
+    return { exito: true, mensaje: `Enviamos un enlace de acceso a ${email}. Revisa tu correo y la carpeta de spam.` };
   }
 
-  /**
-   * La clave no se guarda en texto plano en el bundle: se compara un hash
-   * SHA-256. Para seguridad real en producción, el panel debe migrar a
-   * Supabase Auth + perfiles_administradores y validar permisos con RLS.
-   */
-  private async validarClaveAdmin(clave: string): Promise<boolean> {
-    const limpia = clave.trim();
-    if (!limpia || typeof crypto === 'undefined' || !crypto.subtle) return false;
-    const hash = await this.sha256(limpia);
-    return hash === this.hashClaveAdmin;
-  }
-
-  private readonly hashClaveAdmin =
-    'c5fb2716d7061984856a305a20663334f33d28ec9307dec774f17210d7b2c7f2';
-
-  private async sha256(texto: string): Promise<string> {
-    const datos = new TextEncoder().encode(texto);
-    const buffer = await crypto.subtle.digest('SHA-256', datos);
-    return Array.from(new Uint8Array(buffer))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-
-  cerrarSesionAdmin(): void {
+  async cerrarSesionAdmin(): Promise<void> {
     this.adminAutenticado.set(false);
+    try {
+      await this.supabase.client.auth.signOut();
+    } catch {
+      // El panel queda bloqueado localmente aunque la sesión remota no responda.
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -846,35 +838,89 @@ export class TiendaAli {
     this.guardarEstado();
   }
 
-  guardarServicio(servicio: Servicio): void {
-    const existe = this.servicios().some((s) => s.id === servicio.id);
+  async guardarServicio(servicio: Servicio): Promise<ResultadoOperacion<Servicio>> {
+    let servicioGuardado = servicio;
+    if (this.supabase.habilitado) {
+      const resultado = await this.sincronizarServicioSupabase(servicio);
+      if (!resultado.exito) return { exito: false, mensaje: resultado.mensaje };
+      servicioGuardado = { ...servicio, id: resultado.id };
+    }
+    const existe = this.servicios().some((s) => s.id === servicioGuardado.id);
     if (existe) {
       this.servicios.update((lista) =>
-        lista.map((s) => (s.id === servicio.id ? servicio : s))
+        lista.map((s) => (s.id === servicioGuardado.id ? servicioGuardado : s))
       );
-      this.registrarLog('Servicio actualizado', servicio.nombre, 'Administración');
+      this.registrarLog('Servicio actualizado', servicioGuardado.nombre, 'Administración');
     } else {
-      this.servicios.update((lista) => [servicio, ...lista]);
-      this.registrarLog('Servicio creado', servicio.nombre, 'Administración');
+      this.servicios.update((lista) => [servicioGuardado, ...lista]);
+      this.registrarLog('Servicio creado', servicioGuardado.nombre, 'Administración');
     }
     this.guardarEstado();
-    if (this.supabase.habilitado) {
-      void this.sincronizarServicioSupabase(servicio);
-    }
+    return { exito: true, mensaje: 'Servicio guardado.', datos: servicioGuardado };
   }
 
-  alternarVisibilidadServicio(idServicio: string): void {
+  async alternarVisibilidadServicio(idServicio: string): Promise<ResultadoOperacion> {
+    const actual = this.servicios().find((s) => s.id === idServicio);
+    if (!actual) return { exito: false, mensaje: 'El servicio ya no existe.' };
+    const actualizado = { ...actual, activo: !actual.activo };
+    if (this.supabase.habilitado) {
+      const guardado = await this.sincronizarServicioSupabase(actualizado);
+      if (!guardado.exito) return { exito: false, mensaje: guardado.mensaje };
+    }
     this.servicios.update((lista) =>
-      lista.map((s) => (s.id === idServicio ? { ...s, activo: !s.activo } : s))
+      lista.map((s) => (s.id === idServicio ? actualizado : s))
     );
     this.guardarEstado();
+    return { exito: true, mensaje: actualizado.activo ? 'Servicio publicado.' : 'Servicio ocultado.' };
+  }
+
+  async guardarPromocionEnSupabase(promo: Promocion): Promise<{ exito: boolean; id?: string; mensaje?: string }> {
+    if (!this.supabase.habilitado) return { exito: true, id: promo.id };
+    const { data, error } = await this.supabase.client.rpc('guardar_promocion_admin_v2', {
+      p_id: promo.id,
+      p_categoria: promo.etiqueta,
+      p_titulo: promo.titulo,
+      p_descripcion: promo.descripcion,
+      p_precio_normal_clp: Number(promo.precioOriginalTexto.replace(/\D/g, '')) || null,
+      p_precio_oferta_clp: Number(promo.precioPromoTexto.replace(/\D/g, '')) || null,
+      p_condiciones: promo.condiciones,
+      p_comienza_en: promo.comienzaEn ?? null,
+      p_termina_en: promo.terminaEn ?? null,
+      p_esta_publicado: promo.activa,
+    });
+    return error
+      ? { exito: false, mensaje: error.message }
+      : { exito: true, id: String(data ?? promo.id) };
+  }
+
+  async cambiarEstadoPromocion(id: string, activa: boolean): Promise<{ exito: boolean; mensaje?: string }> {
+    if (this.supabase.habilitado) {
+      const { error } = await this.supabase.client.rpc('cambiar_estado_promocion_admin', {
+        p_id: id,
+        p_esta_publicado: activa,
+      });
+      if (error) return { exito: false, mensaje: error.message };
+    }
+    this.promociones.update((lista) => lista.map((p) => p.id === id ? { ...p, activa } : p));
+    this.guardarEstado();
+    return { exito: true };
+  }
+
+  async borrarPromocion(id: string): Promise<{ exito: boolean; mensaje?: string }> {
+    if (this.supabase.habilitado) {
+      const { error } = await this.supabase.client.rpc('eliminar_promocion_admin', { p_id: id });
+      if (error) return { exito: false, mensaje: error.message };
+    }
+    this.promociones.update((lista) => lista.filter((p) => p.id !== id));
+    this.guardarEstado();
+    return { exito: true };
   }
 
   /**
    * Elimina un servicio del catálogo. Si ya tiene reservas o atenciones
    * asociadas se protege el historial y se sugiere ocultarlo en su lugar.
    */
-  eliminarServicio(idServicio: string): { exito: boolean; mensaje: string } {
+  async eliminarServicio(idServicio: string): Promise<{ exito: boolean; mensaje: string }> {
     const servicio = this.servicios().find((s) => s.id === idServicio);
     if (!servicio) {
       return { exito: false, mensaje: 'El servicio ya no existe.' };
@@ -890,6 +936,11 @@ export class TiendaAli {
         mensaje:
           'Este servicio tiene reservas o atenciones asociadas. Para cuidar el historial, puedes ocultarlo en lugar de eliminarlo.',
       };
+    }
+
+    if (this.supabase.habilitado) {
+      const guardado = await this.sincronizarServicioSupabase({ ...servicio, activo: false });
+      if (!guardado.exito) return { exito: false, mensaje: `No se pudo ocultar el servicio en Supabase: ${guardado.mensaje}` };
     }
 
     this.servicios.update((lista) => lista.filter((s) => s.id !== idServicio));
@@ -1933,7 +1984,9 @@ export class TiendaAli {
 
         const serviciosMapeados: Servicio[] = srvDb.map((s, idx) => {
           const esp = s.especialidad_id ? espPorId.get(s.especialidad_id) : undefined;
-          const tar = esp ? tarjetaPorId.get(esp.tarjeta_fidelizacion_id) : undefined;
+          const tar = s.tarjeta_fidelizacion_id
+            ? tarjetaPorId.get(s.tarjeta_fidelizacion_id)
+            : undefined;
           const idEsp = (tar ? codigoAEsp[tar.codigo] : undefined) ?? 'faciales';
           const precio = s.precio_clp ?? 0;
           const duracion = s.duracion_minutos ?? 0;
@@ -1942,8 +1995,8 @@ export class TiendaAli {
           return {
             id: s.id,
             nombre: s.nombre,
-            categoria: (s.categoria ?? esp?.slug ?? 'faciales') as CategoriaCatalogo,
-            especialidadFidelizacion: esp ? idEsp : null,
+            categoria: (esp?.slug ?? 'faciales') as CategoriaCatalogo,
+            especialidadFidelizacion: tar ? idEsp : null,
             descripcion: s.descripcion ?? s.resumen ?? '',
             beneficios,
             duracionTexto: duracion > 0 ? `${duracion} min` : '[Duración por definir]',
@@ -1998,6 +2051,8 @@ export class TiendaAli {
               condiciones: p.condiciones ?? 'Sujeto a disponibilidad de agenda.',
               vigencia: p.termina_en ? `Hasta ${p.termina_en.slice(0, 10)}` : 'Vigente hasta agotar cupos',
               etiqueta: p.categoria || 'Promoción',
+              comienzaEn: p.comienza_en ?? undefined,
+              terminaEn: p.termina_en ?? undefined,
               activa:
                 (!p.comienza_en || p.comienza_en.slice(0, 10) <= hoy) &&
                 (!p.termina_en || p.termina_en.slice(0, 10) >= hoy),
@@ -2135,21 +2190,29 @@ export class TiendaAli {
     }
   }
 
-  private async sincronizarServicioSupabase(servicio: Servicio): Promise<void> {
+  private async sincronizarServicioSupabase(servicio: Servicio): Promise<{ exito: boolean; mensaje: string; id: string }> {
     try {
-      await this.supabase.client.rpc('guardar_servicio_admin', {
+      const codigoTarjeta: Record<IdEspecialidad, string> = {
+        unas: 'UNA', faciales: 'FAC', masajes: 'MAS', belleza: 'BEL',
+      };
+      const { data, error } = await this.supabase.client.rpc('guardar_servicio_admin_v2', {
         p_id: servicio.id,
         p_categoria_slug: servicio.categoria,
+        p_codigo_tarjeta: servicio.especialidadFidelizacion
+          ? codigoTarjeta[servicio.especialidadFidelizacion]
+          : null,
         p_nombre: servicio.nombre,
-        p_resumen: servicio.descripcion,
         p_descripcion: servicio.descripcion,
+        p_beneficios: servicio.beneficios,
         p_precio_clp: servicio.precioClp ?? 0,
         p_duracion_minutos: servicio.duracionMinutos ?? 60,
         p_ruta_imagen: servicio.imagenUrl,
         p_esta_activo: servicio.activo,
       });
+      if (error) return { exito: false, mensaje: error.message, id: servicio.id };
+      return { exito: true, mensaje: '', id: String(data ?? servicio.id) };
     } catch {
-      // Si falla la sincronización remota, el servicio queda guardado localmente.
+      return { exito: false, mensaje: 'No se pudo guardar el servicio en Supabase.', id: servicio.id };
     }
   }
 
@@ -2157,15 +2220,39 @@ export class TiendaAli {
     try {
       const { data } = await this.supabase.client.auth.getSession();
       if (data.session?.user) {
+        void this.verificarPerfilAdministrador(data.session.user.id);
         await this.cargarClientaPorAuth(data.session.user.id, data.session.user.email ?? '');
       }
-      this.supabase.client.auth.onAuthStateChange((_evento, sesion) => {
+      this.supabase.client.auth.onAuthStateChange((evento, sesion) => {
+        if (evento === 'SIGNED_OUT' || !sesion?.user) {
+          this.adminAutenticado.set(false);
+          return;
+        }
         if (sesion?.user) {
+          // Defer DB reads outside the auth callback to avoid locking the client.
+          setTimeout(() => void this.verificarPerfilAdministrador(sesion.user.id), 0);
           void this.cargarClientaPorAuth(sesion.user.id, sesion.user.email ?? '');
         }
       });
     } catch {
       // Si no hay sesión activa en Supabase, continúa con el estado local.
+    }
+  }
+
+  private async verificarPerfilAdministrador(userId: string): Promise<void> {
+    try {
+      const { data, error } = await this.supabase.client
+        .from('perfiles_administradores')
+        .select('id, esta_activa')
+        .eq('id', userId)
+        .eq('esta_activa', true)
+        .maybeSingle();
+      this.adminAutenticado.set(!error && Boolean(data));
+      if (!error && data) {
+        this.registrarLog('Inicio de sesión admin', 'Acceso al panel administrativo.', 'Administración');
+      }
+    } catch {
+      this.adminAutenticado.set(false);
     }
   }
 

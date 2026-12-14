@@ -266,6 +266,8 @@ export interface Promocion {
   vigencia: string;
   etiqueta: string;
   activa: boolean;
+  comienzaEn?: string;
+  terminaEn?: string;
 }
 
 export interface Testimonio {

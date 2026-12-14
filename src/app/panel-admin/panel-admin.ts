@@ -67,7 +67,8 @@ export class PanelAdmin {
     { id: 'comunicaciones', titulo: 'Comunicaciones' },
   ];
 
-  claveAcceso = '';
+  correoAdmin = '';
+  readonly enviandoAccesoAdmin = signal(false);
   readonly errorIngreso = signal('');
   readonly pestanaActiva = signal<PestanaAdmin>('resumen');
   readonly mensajeEstado = signal('');
@@ -209,12 +210,16 @@ export class PanelAdmin {
   });
 
   async ingresarAdmin(): Promise<void> {
-    const ok = await this.tienda.iniciarSesionAdmin(this.claveAcceso);
-    if (!ok) {
-      this.errorIngreso.set('Clave incorrecta. Verifica tu clave de acceso.');
-    } else {
-      this.errorIngreso.set('');
-      this.claveAcceso = '';
+    this.enviandoAccesoAdmin.set(true);
+    try {
+      const resultado = await this.tienda.solicitarAccesoAdmin(this.correoAdmin);
+      this.errorIngreso.set(resultado.mensaje);
+      this.estadoExito.set(resultado.exito);
+    } catch {
+      this.errorIngreso.set('No se pudo enviar el enlace. Inténtalo nuevamente.');
+      this.estadoExito.set(false);
+    } finally {
+      this.enviandoAccesoAdmin.set(false);
     }
   }
 
@@ -541,7 +546,7 @@ export class PanelAdmin {
     return digitos ? Number(digitos).toLocaleString('es-CL') : '';
   }
 
-  guardarPromocion(): void {
+  async guardarPromocion(): Promise<void> {
     if (!this.promoTitulo.trim()) {
       this.mostrarAviso(false, 'Ingresa el título de la promoción.');
       return;
@@ -558,51 +563,44 @@ export class PanelAdmin {
     }
     const precioOriginalTexto = precioOriginal > 0 ? formatearClp(precioOriginal) : '';
     const precioPromoTexto = formatearClp(precioOferta);
-    if (this.promoEditandoId) {
-      this.tienda.promociones.update((lista) =>
-        lista.map((p) =>
-          p.id === this.promoEditandoId
-            ? {
-                ...p,
-                titulo: this.promoTitulo.trim(),
-                descripcion: this.promoDescripcion.trim(),
-                etiqueta: this.promoEtiqueta.trim() || 'Promoción',
-                precioOriginalTexto,
-                precioPromoTexto,
-              }
-            : p
-        )
-      );
-      this.mostrarAviso(true, 'Promoción actualizada.');
-    } else {
-      this.tienda.promociones.update((lista) => [
-        {
-          id: `promo-${Date.now()}`,
-          titulo: this.promoTitulo.trim(),
-          descripcion: this.promoDescripcion.trim(),
-          etiqueta: this.promoEtiqueta.trim() || 'Promoción',
-          precioOriginalTexto,
-          precioPromoTexto,
-          condiciones: 'Sujeto a disponibilidad de agenda.',
-          vigencia: 'Cupos limitados',
-          activa: true,
-        },
-        ...lista,
-      ]);
-      this.mostrarAviso(true, 'Promoción creada.');
+    const anterior = this.tienda.promociones().find((p) => p.id === this.promoEditandoId);
+    const promo: Promocion = {
+      id: this.promoEditandoId ?? `promo-${Date.now()}`,
+      titulo: this.promoTitulo.trim(),
+      descripcion: this.promoDescripcion.trim(),
+      etiqueta: this.promoEtiqueta.trim() || 'Promoción',
+      precioOriginalTexto,
+      precioPromoTexto,
+      condiciones: anterior?.condiciones ?? 'Sujeto a disponibilidad de agenda.',
+      vigencia: anterior?.vigencia ?? 'Cupos limitados',
+      activa: anterior?.activa ?? true,
+      comienzaEn: anterior?.comienzaEn,
+      terminaEn: anterior?.terminaEn,
+    };
+    const guardado = await this.tienda.guardarPromocionEnSupabase(promo);
+    if (!guardado.exito) {
+      this.mostrarAviso(false, `No se guardó la promoción: ${guardado.mensaje ?? 'error de conexión'}`);
+      return;
     }
+    const promocionGuardada = { ...promo, id: guardado.id ?? promo.id };
+    this.tienda.promociones.update((lista) => [
+      promocionGuardada,
+      ...lista.filter((p) => p.id !== this.promoEditandoId && p.id !== promocionGuardada.id),
+    ]);
+    this.mostrarAviso(true, this.promoEditandoId ? 'Promoción actualizada.' : 'Promoción creada.');
     this.limpiarFormPromocion();
   }
 
-  alternarPromocion(id: string): void {
-    this.tienda.promociones.update((lista) =>
-      lista.map((p) => (p.id === id ? { ...p, activa: !p.activa } : p))
-    );
+  async alternarPromocion(id: string): Promise<void> {
+    const promocion = this.tienda.promociones().find((p) => p.id === id);
+    if (!promocion) return;
+    const res = await this.tienda.cambiarEstadoPromocion(id, !promocion.activa);
+    if (!res.exito) this.mostrarAviso(false, `No se actualizó la promoción: ${res.mensaje ?? ''}`);
   }
 
-  eliminarPromocion(id: string): void {
-    this.tienda.promociones.update((lista) => lista.filter((p) => p.id !== id));
-    this.mostrarAviso(true, 'Promoción eliminada.');
+  async eliminarPromocion(id: string): Promise<void> {
+    const res = await this.tienda.borrarPromocion(id);
+    this.mostrarAviso(res.exito, res.exito ? 'Promoción eliminada.' : `No se eliminó la promoción: ${res.mensaje ?? ''}`);
   }
 
   enviarAtencion(): void {
@@ -722,7 +720,7 @@ export class PanelAdmin {
     this.precioInput = Number(digitos).toLocaleString('es-CL');
   }
 
-  guardarFormularioServicio(): void {
+  async guardarFormularioServicio(): Promise<void> {
     const form = this.servicioEditando();
     if (!form) return;
     if (!form.nombre.trim()) {
@@ -765,22 +763,29 @@ export class PanelAdmin {
     form.cuidadoPrevio = form.cuidadoPrevio?.trim() || 'Por definir';
     form.cuidadoPosterior = form.cuidadoPosterior?.trim() || 'Por definir';
 
-    this.tienda.guardarServicio(form);
+    const resultado = await this.tienda.guardarServicio(form);
+    if (!resultado.exito) {
+      this.mostrarAviso(false, `No se guardó el servicio: ${resultado.mensaje}`);
+      return;
+    }
     this.servicioEditando.set(null);
     this.mostrarAviso(true, `Servicio "${form.nombre}" guardado correctamente.`);
   }
 
-  eliminarServicio(srv: Servicio): void {
+  async eliminarServicio(srv: Servicio): Promise<void> {
     const confirmado = window.confirm(
       `¿Eliminar el servicio "${srv.nombre}"? Esta acción no se puede deshacer.`
     );
     if (!confirmado) return;
 
-    const res = this.tienda.eliminarServicio(srv.id);
+    const res = await this.tienda.eliminarServicio(srv.id);
     this.mostrarAviso(res.exito, res.mensaje);
-    if (res.exito && this.servicioEditando()?.id === srv.id) {
-      this.servicioEditando.set(null);
-    }
+    if (res.exito && this.servicioEditando()?.id === srv.id) this.servicioEditando.set(null);
+  }
+
+  async alternarServicio(srv: Servicio): Promise<void> {
+    const res = await this.tienda.alternarVisibilidadServicio(srv.id);
+    this.mostrarAviso(res.exito, res.mensaje);
   }
 
   restaurarDemo(): void {
