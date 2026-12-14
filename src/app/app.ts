@@ -6,7 +6,8 @@ import {
   OnDestroy,
   inject,
 } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { BarraNavegacion } from './barra-navegacion/barra-navegacion';
 import { BotonWhatsapp } from './boton-whatsapp/boton-whatsapp';
 import { PantallaEntrada } from './pantalla-entrada/pantalla-entrada';
@@ -26,6 +27,27 @@ export class App implements AfterViewInit, OnDestroy {
   private observer?: IntersectionObserver;
   private mutation?: MutationObserver;
   private main?: HTMLElement;
+  private adminBackGuard = false;
+  private readonly onPopState = () => {
+    if (!this.adminBackGuard || !this.router.url.startsWith('/admin')) return;
+    this.zone.run(() => {
+      this.adminBackGuard = false;
+      void this.router.navigateByUrl('/', { replaceUrl: true });
+    });
+  };
+
+  constructor() {
+    this.router.events.pipe(filter((evento) => evento instanceof NavigationEnd)).subscribe((evento) => {
+      const enAdmin = (evento as NavigationEnd).urlAfterRedirects.startsWith('/admin');
+      if (enAdmin && !this.adminBackGuard) {
+        this.adminBackGuard = true;
+        history.pushState({ adminBackGuard: true }, '', this.router.url);
+      } else if (!enAdmin) {
+        this.adminBackGuard = false;
+      }
+    });
+    window.addEventListener('popstate', this.onPopState);
+  }
 
   ngAfterViewInit(): void {
     this.main = this.host.nativeElement.querySelector('main') ?? undefined;
@@ -73,5 +95,6 @@ export class App implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.observer?.disconnect();
     this.mutation?.disconnect();
+    window.removeEventListener('popstate', this.onPopState);
   }
 }

@@ -65,9 +65,8 @@ export interface Servicio {
   id: string;
   nombre: string;
   categoria: CategoriaCatalogo;
-  especialidadFidelizacion: IdEspecialidad;
-  descripcionCorta: string;
-  descripcionCompleta: string;
+  especialidadFidelizacion: IdEspecialidad | null;
+  descripcion: string;
   beneficios: string[];
   duracionTexto: string;
   precioTexto: string;
@@ -122,8 +121,8 @@ export interface Atencion {
   idClienta: string;
   idServicio: string;
   nombreServicio: string;
-  idEspecialidad: IdEspecialidad;
-  idTarjeta: string;
+  idEspecialidad?: IdEspecialidad;
+  idTarjeta?: string;
   idReserva?: string;
   idPago?: string;
   fechaRealizada: string;

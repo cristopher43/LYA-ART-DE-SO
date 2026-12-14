@@ -3,6 +3,7 @@ import {
   DbEspecialidad,
   DbHorarioAtencion,
   DbPreguntaFrecuente,
+  DbPromocion,
   DbServicio,
   DbTarjetaFidelizacion,
 } from './core/database.types';
@@ -52,11 +53,12 @@ import {
   RegistroActividad,
   Reserva,
   ResumenSaldo,
+  Sello,
   Servicio,
   TarjetaFidelizacion,
   Testimonio,
 } from './modelos';
-import { sumarDias, sumarMinutos } from './core/formato';
+import { formatearClp, sumarDias, sumarMinutos } from './core/formato';
 
 const CLAVE_ALMACENAMIENTO = 'ali_beauty_estado_es_v2';
 const CLAVE_SESION_CLIENTA = 'ali_beauty_sesion_clienta';
@@ -234,6 +236,10 @@ export class TiendaAli {
 
   precioServicio(servicio: Servicio): number {
     return servicio.precioClp ?? this.preciosDemo[servicio.id]?.precio ?? 25000;
+  }
+
+  promocionTienePrecio(texto: string): boolean {
+    return Number(texto.replace(/\D/g, '')) > 0;
   }
 
   duracionServicio(servicio: Servicio): number {
@@ -580,17 +586,19 @@ export class TiendaAli {
     }
 
     const idEspecialidad = servicio.especialidadFidelizacion;
-    let tarjetaObjetivo = this.obtenerTarjetaActivaEspecialidad(clienta.id, idEspecialidad);
+    let tarjetaObjetivo: TarjetaFidelizacion | null = null;
+    if (idEspecialidad) {
+      tarjetaObjetivo = this.obtenerTarjetaActivaEspecialidad(clienta.id, idEspecialidad) ?? null;
+      if (!tarjetaObjetivo || tarjetaObjetivo.estado === 'closed') {
+        tarjetaObjetivo = this.crearNuevoCicloTarjeta(clienta, idEspecialidad);
+      }
 
-    if (!tarjetaObjetivo || tarjetaObjetivo.estado === 'closed') {
-      tarjetaObjetivo = this.crearNuevoCicloTarjeta(clienta, idEspecialidad);
-    }
-
-    if (tarjetaObjetivo.estado === 'reward_pending') {
-      return {
-        exito: false,
-        mensaje: `La tarjeta ${tarjetaObjetivo.codigoTarjeta} ya está completa y pendiente de canje. Entrega la recompensa antes de sumar otra visita.`,
-      };
+      if (tarjetaObjetivo.estado === 'reward_pending') {
+        return {
+          exito: false,
+          mensaje: `La tarjeta ${tarjetaObjetivo.codigoTarjeta} ya está completa y pendiente de canje. Entrega la recompensa antes de sumar otra visita.`,
+        };
+      }
     }
 
     // Regla: el servicio debe estar completamente pagado, no solo el abono.
@@ -629,8 +637,8 @@ export class TiendaAli {
       idClienta: clienta.id,
       idServicio: servicio.id,
       nombreServicio: servicio.nombre,
-      idEspecialidad,
-      idTarjeta: tarjetaObjetivo.id,
+      idEspecialidad: idEspecialidad ?? undefined,
+      idTarjeta: tarjetaObjetivo?.id,
       idPago: pago.id,
       idReserva: entrada.idReserva,
       fechaRealizada: entrada.fechaRealizada,
@@ -648,21 +656,24 @@ export class TiendaAli {
       notas: entrada.notas?.trim() || undefined,
     };
 
-    const sellosActualizados = [...tarjetaObjetivo.sellos, nuevoSello];
-    const completada = sellosActualizados.length >= tarjetaObjetivo.visitasRequeridas;
-
-    this.tarjetas.update((lista) =>
-      lista.map((t) =>
-        t.id === tarjetaObjetivo!.id
-          ? {
-              ...t,
-              sellos: sellosActualizados,
-              estado: completada ? 'reward_pending' : 'active',
-              fechaCompletada: completada ? ahora : t.fechaCompletada,
-            }
-          : t
-      )
-    );
+    let sellosActualizados: Sello[] = [];
+    let completada = false;
+    if (tarjetaObjetivo) {
+      sellosActualizados = [...tarjetaObjetivo.sellos, nuevoSello];
+      completada = sellosActualizados.length >= tarjetaObjetivo.visitasRequeridas;
+      this.tarjetas.update((lista) =>
+        lista.map((t) =>
+          t.id === tarjetaObjetivo!.id
+            ? {
+                ...t,
+                sellos: sellosActualizados,
+                estado: completada ? 'reward_pending' : 'active',
+                fechaCompletada: completada ? ahora : t.fechaCompletada,
+              }
+            : t
+        )
+      );
+    }
 
     this.atenciones.update((lista) => [nuevaAtencion, ...lista]);
     this.pagos.update((lista) =>
@@ -685,16 +696,18 @@ export class TiendaAli {
 
     this.registrarLog(
       'Atención registrada',
-      `${servicio.nombre} para ${clienta.nombreCompleto} (${clienta.codigo}) -> ${tarjetaObjetivo.codigoTarjeta} (${sellosActualizados.length}/${tarjetaObjetivo.visitasRequeridas}). Pago ${pago.id}.`,
+      `${servicio.nombre} para ${clienta.nombreCompleto} (${clienta.codigo})${tarjetaObjetivo ? ` -> ${tarjetaObjetivo.codigoTarjeta} (${sellosActualizados.length}/${tarjetaObjetivo.visitasRequeridas})` : ' (sin fidelización)'}. Pago ${pago.id}.`,
       'Administración'
     );
     this.guardarEstado();
 
     return {
       exito: true,
-      mensaje: completada
-        ? `¡Visita registrada! ${clienta.nombreCompleto} completó ${tarjetaObjetivo.codigoTarjeta} y tiene su recompensa disponible.`
-        : `Visita registrada en ${tarjetaObjetivo.codigoTarjeta} (${sellosActualizados.length}/${tarjetaObjetivo.visitasRequeridas}).`,
+      mensaje: !tarjetaObjetivo
+        ? `Atención registrada para ${clienta.nombreCompleto}. Este servicio no acumula sellos.`
+        : completada
+          ? `¡Visita registrada! ${clienta.nombreCompleto} completó ${tarjetaObjetivo.codigoTarjeta} y tiene su recompensa disponible.`
+          : `Visita registrada en ${tarjetaObjetivo.codigoTarjeta} (${sellosActualizados.length}/${tarjetaObjetivo.visitasRequeridas}).`,
       datos: nuevaAtencion,
     };
   }
@@ -1770,6 +1783,19 @@ export class TiendaAli {
     return valor;
   }
 
+  private normalizarServiciosLocales(servicios: unknown): Servicio[] {
+    if (!Array.isArray(servicios)) return this.limpiarAli(SERVICIOS_INICIALES);
+    return servicios.map((item) => {
+      const legado = item as Servicio & { descripcionCorta?: string; descripcionCompleta?: string };
+      return {
+        ...this.limpiarAli(legado),
+        descripcion:
+          legado.descripcion || legado.descripcionCompleta || legado.descripcionCorta || legado.nombre || '',
+        especialidadFidelizacion: legado.especialidadFidelizacion ?? null,
+      };
+    });
+  }
+
   private leerSesionClienta(): string | null {
     try {
       const id = localStorage.getItem(CLAVE_SESION_CLIENTA);
@@ -1806,7 +1832,7 @@ export class TiendaAli {
             base.configuracionApp,
           ),
           programas: this.limpiarAli(parcial.programas ?? base.programas),
-          servicios: this.limpiarAli(parcial.servicios ?? base.servicios),
+          servicios: this.normalizarServiciosLocales(parcial.servicios ?? base.servicios),
           clientas: this.limpiarAli(parcial.clientas ?? base.clientas),
           tarjetas: this.limpiarAli(parcial.tarjetas ?? base.tarjetas),
           atenciones: this.limpiarAli(parcial.atenciones ?? base.atenciones),
@@ -1832,7 +1858,7 @@ export class TiendaAli {
 
   async cargarPublicoDesdeSupabase(): Promise<void> {
     try {
-      const [resTarjetas, resEsp, resSrv, resHorarios, resFaq] = await Promise.all([
+      const [resTarjetas, resEsp, resSrv, resHorarios, resFaq, resPromociones] = await Promise.all([
         this.supabase.client
           .from('tarjetas_fidelizacion')
           .select('*')
@@ -1857,6 +1883,11 @@ export class TiendaAli {
           .select('*')
           .eq('esta_publicado', true)
           .order('orden'),
+        this.supabase.client
+          .from('promociones')
+          .select('*')
+          .eq('esta_publicado', true)
+          .order('orden'),
       ]);
 
       const tarjetasDb = (resTarjetas.data ?? []) as DbTarjetaFidelizacion[];
@@ -1864,6 +1895,7 @@ export class TiendaAli {
       const srvDb = (resSrv.data ?? []) as DbServicio[];
       const horariosDb = (resHorarios.data ?? []) as DbHorarioAtencion[];
       const faqDb = (resFaq.data ?? []) as DbPreguntaFrecuente[];
+      const promocionesDb = (resPromociones.data ?? []) as DbPromocion[];
 
       const codigoAEsp: Record<string, IdEspecialidad> = {
         UNA: 'unas',
@@ -1895,12 +1927,12 @@ export class TiendaAli {
         this.programas.set(this.limpiarAli(programasMapeados));
       }
 
-      if (srvDb.length > 0 && espDb.length > 0 && tarjetasDb.length > 0) {
+      if (srvDb.length > 0) {
         const espPorId = new Map(espDb.map((e) => [e.id, e]));
         const tarjetaPorId = new Map(tarjetasDb.map((t) => [t.id, t]));
 
         const serviciosMapeados: Servicio[] = srvDb.map((s, idx) => {
-          const esp = espPorId.get(s.especialidad_id);
+          const esp = s.especialidad_id ? espPorId.get(s.especialidad_id) : undefined;
           const tar = esp ? tarjetaPorId.get(esp.tarjeta_fidelizacion_id) : undefined;
           const idEsp = (tar ? codigoAEsp[tar.codigo] : undefined) ?? 'faciales';
           const precio = s.precio_clp ?? 0;
@@ -1910,10 +1942,9 @@ export class TiendaAli {
           return {
             id: s.id,
             nombre: s.nombre,
-            categoria: (esp?.slug ?? 'faciales') as CategoriaCatalogo,
-            especialidadFidelizacion: idEsp,
-            descripcionCorta: s.resumen ?? '',
-            descripcionCompleta: s.descripcion ?? s.resumen ?? '',
+            categoria: (s.categoria ?? esp?.slug ?? 'faciales') as CategoriaCatalogo,
+            especialidadFidelizacion: esp ? idEsp : null,
+            descripcion: s.descripcion ?? s.resumen ?? '',
             beneficios,
             duracionTexto: duracion > 0 ? `${duracion} min` : '[Duración por definir]',
             precioTexto: precio > 0 ? `$${precio.toLocaleString('es-CL')}` : '[Precio por definir]',
@@ -1949,6 +1980,27 @@ export class TiendaAli {
               categoria: f.categoria ?? 'General',
               pregunta: f.pregunta,
               respuesta: f.respuesta,
+            }))
+          )
+        );
+      }
+
+      if (promocionesDb.length > 0) {
+        const hoy = new Date().toISOString().slice(0, 10);
+        this.promociones.set(
+          this.limpiarAli(
+            promocionesDb.map((p) => ({
+              id: p.id,
+              titulo: p.titulo,
+              descripcion: p.descripcion ?? '',
+              precioOriginalTexto: p.precio_normal_clp ? formatearClp(p.precio_normal_clp) : '',
+              precioPromoTexto: p.precio_oferta_clp ? formatearClp(p.precio_oferta_clp) : '',
+              condiciones: p.condiciones ?? 'Sujeto a disponibilidad de agenda.',
+              vigencia: p.termina_en ? `Hasta ${p.termina_en.slice(0, 10)}` : 'Vigente hasta agotar cupos',
+              etiqueta: p.categoria || 'Promoción',
+              activa:
+                (!p.comienza_en || p.comienza_en.slice(0, 10) <= hoy) &&
+                (!p.termina_en || p.termina_en.slice(0, 10) >= hoy),
             }))
           )
         );
@@ -2089,8 +2141,8 @@ export class TiendaAli {
         p_id: servicio.id,
         p_categoria_slug: servicio.categoria,
         p_nombre: servicio.nombre,
-        p_resumen: servicio.descripcionCorta,
-        p_descripcion: servicio.descripcionCompleta,
+        p_resumen: servicio.descripcion,
+        p_descripcion: servicio.descripcion,
         p_precio_clp: servicio.precioClp ?? 0,
         p_duracion_minutos: servicio.duracionMinutos ?? 60,
         p_ruta_imagen: servicio.imagenUrl,

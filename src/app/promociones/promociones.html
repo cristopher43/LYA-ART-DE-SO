@@ -22,17 +22,21 @@
           <h2 class="mt-4 font-serif text-2xl font-medium text-on-surface">{{ promo.titulo }}</h2>
           <p class="mt-2 text-sm leading-relaxed text-on-surface-variant">{{ promo.descripcion }}</p>
 
-          <div class="mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-surface-container-low p-4">
-            <div>
-              <p class="text-[11px] uppercase tracking-wider text-on-surface-variant">Precio original</p>
-              <p class="text-sm text-on-surface-variant line-through">{{ promo.precioOriginalTexto }}</p>
+          @if (tienda.promocionTienePrecio(promo.precioPromoTexto)) {
+            <div class="mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-surface-container-low p-4">
+              @if (tienda.promocionTienePrecio(promo.precioOriginalTexto)) {
+                <div>
+                  <p class="text-[11px] uppercase tracking-wider text-on-surface-variant">Precio original</p>
+                  <p class="text-sm text-on-surface-variant line-through">{{ promo.precioOriginalTexto }}</p>
+                </div>
+                <div class="h-8 w-px bg-outline-variant/60"></div>
+              }
+              <div>
+                <p class="text-[11px] uppercase tracking-wider text-primary">Precio promocional</p>
+                <p class="text-base font-semibold text-primary">{{ promo.precioPromoTexto }}</p>
+              </div>
             </div>
-            <div class="h-8 w-px bg-outline-variant/60"></div>
-            <div>
-              <p class="text-[11px] uppercase tracking-wider text-primary">Precio promocional</p>
-              <p class="text-base font-semibold text-primary">{{ promo.precioPromoTexto }}</p>
-            </div>
-          </div>
+          }
 
           <div class="mt-4 space-y-1 text-xs text-on-surface-variant">
             <p><strong>Condiciones:</strong> {{ promo.condiciones }}</p>

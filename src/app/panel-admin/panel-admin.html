@@ -487,7 +487,7 @@
                   >
                     @for (srv of tienda.servicios(); track srv.id) {
                       <option [value]="srv.id">
-                        {{ srv.nombre }} ({{ tienda.obtenerProgramaPorEspecialidad(srv.especialidadFidelizacion).sufijoCodigo }})
+                        {{ srv.nombre }} ({{ srv.especialidadFidelizacion ? tienda.obtenerProgramaPorEspecialidad(srv.especialidadFidelizacion).sufijoCodigo : 'Sin sellos' }})
                       </option>
                     }
                   </select>
@@ -1009,7 +1009,7 @@
 
               <div>
                 <label class="block text-xs font-semibold text-on-surface-variant">Categoría del catálogo</label>
-                <select [(ngModel)]="formSrv.categoria" (ngModelChange)="sincronizarEspecialidadServicio(formSrv)" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm">
+                <select [(ngModel)]="formSrv.categoria" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm">
                   @for (cat of tienda.categoriasCatalogo(); track cat.id) {
                     <option [value]="cat.id">{{ cat.etiqueta }}</option>
                   }
@@ -1027,11 +1027,11 @@
 
               <div>
                 <label class="block text-xs font-semibold text-on-surface-variant">Tarjeta de fidelización que acumula</label>
-                <select [(ngModel)]="formSrv.especialidadFidelizacion" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm">
-                  <option value="unas">Tarjeta Uñas</option>
-                  <option value="faciales">Tarjeta Tratamientos Faciales</option>
-                  <option value="masajes">Tarjeta Masajes</option>
-                  <option value="belleza">Tarjeta Belleza (Maquillaje, Pestañas, Cejas)</option>
+                <select [(ngModel)]="formSrv.especialidadFidelizacion" [ngModelOptions]="{ standalone: true }" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm">
+                  <option [ngValue]="null">Sin tarjeta de fidelización</option>
+                  @for (programa of tienda.programas(); track programa.idEspecialidad) {
+                    <option [ngValue]="programa.idEspecialidad">{{ programa.nombre }}</option>
+                  }
                 </select>
               </div>
 
@@ -1093,8 +1093,10 @@
                 }
               </div>
 
-              <textarea [(ngModel)]="formSrv.descripcionCorta" rows="2" placeholder="Descripción breve del servicio" class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm sm:col-span-2"></textarea>
-              <textarea [(ngModel)]="formSrv.descripcionCompleta" rows="3" placeholder="Descripción completa del servicio" class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm sm:col-span-2"></textarea>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-on-surface-variant">Descripción</label>
+                <textarea [(ngModel)]="formSrv.descripcion" rows="4" placeholder="Describe el tratamiento, qué incluye y qué puede esperar la clienta..." class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"></textarea>
+              </div>
 
               <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-on-surface-variant">Beneficios (uno por línea)</label>
@@ -1223,12 +1225,43 @@
               placeholder="Etiqueta (ej. Destacada)"
               class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
             />
+            <label class="block text-xs font-semibold text-on-surface-variant">
+              Precio original (opcional)
+              <span class="mt-1 flex items-center rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm font-normal text-on-surface">
+                <span class="mr-2 text-on-surface-variant">$</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  [ngModel]="promoPrecioOriginalInput"
+                  (ngModelChange)="alEscribirPrecioPromocion('original', $event)"
+                  placeholder="35.000"
+                  class="min-w-0 flex-1 bg-transparent outline-none"
+                />
+              </span>
+            </label>
+            <label class="block text-xs font-semibold text-on-surface-variant">
+              Precio promocional <span class="text-error">*</span>
+              <span class="mt-1 flex items-center rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm font-normal text-on-surface">
+                <span class="mr-2 text-on-surface-variant">$</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  [ngModel]="promoPrecioOfertaInput"
+                  (ngModelChange)="alEscribirPrecioPromocion('oferta', $event)"
+                  placeholder="29.990"
+                  class="min-w-0 flex-1 bg-transparent outline-none"
+                />
+              </span>
+            </label>
             <textarea
               [(ngModel)]="promoDescripcion"
               rows="2"
               placeholder="Descripción breve de la promoción..."
               class="sm:col-span-2 rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
             ></textarea>
+            <p class="sm:col-span-2 text-[11px] text-on-surface-variant">
+              El precio promocional debe ser mayor que cero y, si agregas precio original, menor que este.
+            </p>
           </div>
           <div class="mt-3 flex flex-wrap gap-2">
             <button

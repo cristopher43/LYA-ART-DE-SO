@@ -131,9 +131,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Limpieza facial profunda',
     categoria: 'faciales',
     especialidadFidelizacion: 'faciales',
-    descripcionCorta:
-      'Higiene completa con extracción suave, vapor ozono y mascarilla calmante para purificar los poros.',
-    descripcionCompleta:
+    descripcion:
       'Un ritual de renovación diseñado para purificar los poros en profundidad, retirar impurezas acumuladas y devolver luminosidad al rostro con técnicas manuales delicadas y activos calmantes.',
     beneficios: [
       'Oxigenación y descongestión de poros cuidando la barrera cutánea.',
@@ -156,9 +154,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Hidratación y nutrición facial',
     categoria: 'faciales',
     especialidadFidelizacion: 'faciales',
-    descripcionCorta:
-      'Reposición intensiva de agua y lípidos esenciales mediante activos hidratantes y vitaminas.',
-    descripcionCompleta:
+    descripcion:
       'Tratamiento orientado a restaurar el nivel óptimo de hidratación, elasticidad y confort de la piel mediante sueros y mascarillas nutritivas adaptadas a cada biotipo.',
     beneficios: [
       'Alivio inmediato de tirantez y resequedad.',
@@ -179,9 +175,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Exfoliación y renovación de la piel',
     categoria: 'faciales',
     especialidadFidelizacion: 'faciales',
-    descripcionCorta:
-      'Renovación celular controlada para suavizar la textura cutánea y potenciar la luminosidad.',
-    descripcionCompleta:
+    descripcion:
       'Protocolo de exfoliación cosmetológica suave adaptado a tu tolerancia cutánea para afinar poros, emparejar el tono superficial y estimular la renovación epidérmica.',
     beneficios: [
       'Suaviza textura irregular y asperezas.',
@@ -202,9 +196,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Tratamientos antiedad y rejuvenecimiento',
     categoria: 'faciales',
     especialidadFidelizacion: 'faciales',
-    descripcionCorta:
-      'Protocolo reafirmante con activos antioxidantes y técnicas estimulantes para mejorar firmeza.',
-    descripcionCompleta:
+    descripcion:
       'Sesión enfocada en revitalizar pieles maduras o con signos tempranos de fatiga mediante maniobras tonificantes, péptidos y mascarillas reafirmantes.',
     beneficios: [
       'Sensación de mayor firmeza y tonicidad facial.',
@@ -225,9 +217,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Masajes faciales',
     categoria: 'masajes',
     especialidadFidelizacion: 'masajes',
-    descripcionCorta:
-      'Maniobras drenantes y relajantes que liberan tensión muscular y revitalizan el contorno facial.',
-    descripcionCompleta:
+    descripcion:
       'Técnica manual especializada para aliviar tensión en mandíbula, frente y cuello, favorecer el drenaje linfático y devolver frescura natural al rostro.',
     beneficios: [
       'Disminuye tensión muscular y signos de fatiga.',
@@ -248,9 +238,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Masaje corporal',
     categoria: 'masajes',
     especialidadFidelizacion: 'masajes',
-    descripcionCorta:
-      'Sesión terapéutica y relajante para aliviar tensiones musculares y restaurar tu bienestar.',
-    descripcionCompleta:
+    descripcion:
       'Masaje corporal en ambiente cálido y sereno, adaptado a las zonas de mayor carga muscular para promover descanso físico y mental.',
     beneficios: [
       'Alivio de tensión muscular y estrés acumulado.',
@@ -271,9 +259,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Tratamientos de pestañas',
     categoria: 'pestanas',
     especialidadFidelizacion: 'belleza',
-    descripcionCorta:
-      'Cuidado y realce de pestañas para destacar tu mirada de forma natural, cómoda y duradera.',
-    descripcionCompleta:
+    descripcion:
       'Tratamientos orientados a curvar, nutrir y realzar tus pestañas naturales respetando su estructura y salud, con acabado limpio y femenino.',
     beneficios: [
       'Mirada más abierta y expresiva sin esfuerzo diario.',
@@ -294,9 +280,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Maquillaje',
     categoria: 'maquillaje',
     especialidadFidelizacion: 'belleza',
-    descripcionCorta:
-      'Maquillaje social, de día o evento especial con piel cuidada y acabado luminoso.',
-    descripcionCompleta:
+    descripcion:
       'Servicio personalizado que prepara previamente la piel para lograr un maquillaje armónico, duradero y acorde a tus facciones y ocasión.',
     beneficios: [
       'Preparación cosmetológica previa de la piel.',
@@ -317,9 +301,7 @@ export const SERVICIOS_INICIALES: Servicio[] = [
     nombre: 'Servicios de uñas y manicure',
     categoria: 'unas',
     especialidadFidelizacion: 'unas',
-    descripcionCorta:
-      'Manicure cuidada y tratamientos de uñas con higiene rigurosa y acabados delicados.',
-    descripcionCompleta:
+    descripcion:
       'Atención dedicada al cuidado integral de manos y uñas, incluyendo preparación de cutícula, nivelación o esmaltado según los servicios que se definan para el catálogo (sin podología).',
     beneficios: [
       'Instrumental higienizado y protocolo prolijo.',

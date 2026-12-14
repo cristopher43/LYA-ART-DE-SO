@@ -6,6 +6,7 @@ import {
   EstadoPago,
   FinalidadConsentimiento,
   IdEspecialidad,
+  Promocion,
   Servicio,
 } from '../modelos';
 import { TiendaAli } from '../tienda';
@@ -508,17 +509,16 @@ export class PanelAdmin {
   promoTitulo = '';
   promoDescripcion = '';
   promoEtiqueta = 'Promoción';
+  promoPrecioOriginalInput = '';
+  promoPrecioOfertaInput = '';
 
-  editarPromocion(p: {
-    id: string;
-    titulo: string;
-    descripcion: string;
-    etiqueta: string;
-  }): void {
+  editarPromocion(p: Promocion): void {
     this.promoEditandoId = p.id;
     this.promoTitulo = p.titulo;
     this.promoDescripcion = p.descripcion;
     this.promoEtiqueta = p.etiqueta;
+    this.promoPrecioOriginalInput = this.normalizarPrecioPromocion(p.precioOriginalTexto);
+    this.promoPrecioOfertaInput = this.normalizarPrecioPromocion(p.precioPromoTexto);
   }
 
   limpiarFormPromocion(): void {
@@ -526,6 +526,19 @@ export class PanelAdmin {
     this.promoTitulo = '';
     this.promoDescripcion = '';
     this.promoEtiqueta = 'Promoción';
+    this.promoPrecioOriginalInput = '';
+    this.promoPrecioOfertaInput = '';
+  }
+
+  alEscribirPrecioPromocion(campo: 'original' | 'oferta', valor: string): void {
+    const normalizado = this.normalizarPrecioPromocion(valor);
+    if (campo === 'original') this.promoPrecioOriginalInput = normalizado;
+    else this.promoPrecioOfertaInput = normalizado;
+  }
+
+  private normalizarPrecioPromocion(valor: string): string {
+    const digitos = valor.replace(/\D/g, '');
+    return digitos ? Number(digitos).toLocaleString('es-CL') : '';
   }
 
   guardarPromocion(): void {
@@ -533,6 +546,18 @@ export class PanelAdmin {
       this.mostrarAviso(false, 'Ingresa el título de la promoción.');
       return;
     }
+    const precioOferta = Number(this.promoPrecioOfertaInput.replace(/\D/g, '')) || 0;
+    if (precioOferta <= 0) {
+      this.mostrarAviso(false, 'Ingresa un precio promocional mayor que cero.');
+      return;
+    }
+    const precioOriginal = Number(this.promoPrecioOriginalInput.replace(/\D/g, '')) || 0;
+    if (precioOriginal > 0 && precioOferta >= precioOriginal) {
+      this.mostrarAviso(false, 'El precio promocional debe ser menor que el precio original.');
+      return;
+    }
+    const precioOriginalTexto = precioOriginal > 0 ? formatearClp(precioOriginal) : '';
+    const precioPromoTexto = formatearClp(precioOferta);
     if (this.promoEditandoId) {
       this.tienda.promociones.update((lista) =>
         lista.map((p) =>
@@ -542,6 +567,8 @@ export class PanelAdmin {
                 titulo: this.promoTitulo.trim(),
                 descripcion: this.promoDescripcion.trim(),
                 etiqueta: this.promoEtiqueta.trim() || 'Promoción',
+                precioOriginalTexto,
+                precioPromoTexto,
               }
             : p
         )
@@ -554,8 +581,8 @@ export class PanelAdmin {
           titulo: this.promoTitulo.trim(),
           descripcion: this.promoDescripcion.trim(),
           etiqueta: this.promoEtiqueta.trim() || 'Promoción',
-          precioOriginalTexto: '',
-          precioPromoTexto: '',
+          precioOriginalTexto,
+          precioPromoTexto,
           condiciones: 'Sujeto a disponibilidad de agenda.',
           vigencia: 'Cupos limitados',
           activa: true,
@@ -660,9 +687,8 @@ export class PanelAdmin {
       id: `srv-${Date.now()}`,
       nombre: '',
       categoria: 'faciales',
-      especialidadFidelizacion: 'faciales',
-      descripcionCorta: '',
-      descripcionCompleta: '',
+      especialidadFidelizacion: null,
+      descripcion: '',
       beneficios: ['Beneficio por definir'],
       duracionTexto: '60 min',
       duracionMinutos: 60,
@@ -696,19 +722,6 @@ export class PanelAdmin {
     this.precioInput = Number(digitos).toLocaleString('es-CL');
   }
 
-  sincronizarEspecialidadServicio(srv: Servicio): void {
-    const mapa: Record<string, IdEspecialidad> = {
-      unas: 'unas',
-      faciales: 'faciales',
-      masajes: 'masajes',
-      maquillaje: 'belleza',
-      pestanas: 'belleza',
-    };
-    if (mapa[srv.categoria]) {
-      srv.especialidadFidelizacion = mapa[srv.categoria];
-    }
-  }
-
   guardarFormularioServicio(): void {
     const form = this.servicioEditando();
     if (!form) return;
@@ -738,9 +751,7 @@ export class PanelAdmin {
       form.duracionTexto = `${this.duracionMinutosInput} min`;
     }
 
-    if (!form.descripcionCompleta.trim()) {
-      form.descripcionCompleta = form.descripcionCorta || form.nombre;
-    }
+    form.descripcion = form.descripcion.trim() || form.nombre.trim();
 
     const imagen = form.imagenUrl.trim();
     form.imagenUrl = imagen || this.tienda.servicios()[0]?.imagenUrl || '';
@@ -754,7 +765,6 @@ export class PanelAdmin {
     form.cuidadoPrevio = form.cuidadoPrevio?.trim() || 'Por definir';
     form.cuidadoPosterior = form.cuidadoPosterior?.trim() || 'Por definir';
 
-    this.sincronizarEspecialidadServicio(form);
     this.tienda.guardarServicio(form);
     this.servicioEditando.set(null);
     this.mostrarAviso(true, `Servicio "${form.nombre}" guardado correctamente.`);
