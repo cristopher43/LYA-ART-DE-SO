@@ -2,10 +2,12 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   DbEspecialidad,
   DbHorarioAtencion,
+  DbImagenGaleria,
   DbPreguntaFrecuente,
   DbPromocion,
   DbServicio,
   DbTarjetaFidelizacion,
+  DbTestimonio,
 } from './core/database.types';
 import { SupabaseService } from './core/supabase.service';
 import { NotificacionService } from './core/notificacion.service';
@@ -58,7 +60,7 @@ import {
   TarjetaFidelizacion,
   Testimonio,
 } from './modelos';
-import { formatearClp, sumarDias, sumarMinutos } from './core/formato';
+import { DIAS_SEMANA, formatearClp, sumarDias, sumarMinutos } from './core/formato';
 
 const CLAVE_ALMACENAMIENTO = 'ali_beauty_estado_es_v2';
 const CLAVE_SESION_CLIENTA = 'ali_beauty_sesion_clienta';
@@ -157,6 +159,14 @@ export class TiendaAli {
   readonly galeriaAutorizada = computed(() =>
     this.galeria().filter((g) => g.autorizada)
   );
+  readonly horarioAtencionTexto = computed(() => {
+    const texto = this.horarios()
+      .filter((h) => h.estaAbierto)
+      .sort((a, b) => a.diaSemana - b.diaSemana)
+      .map((h) => `${DIAS_SEMANA[h.diaSemana]} ${h.abreALas ?? ''}–${h.cierraALas ?? ''}`.trim())
+      .join(' · ');
+    return texto || (this.supabase.habilitado ? 'Horario no disponible' : this.configuracion().horarios);
+  });
 
   readonly clientaActiva = computed(() => {
     const id = this.idClientaActiva();
@@ -1021,10 +1031,92 @@ export class TiendaAli {
   }
 
   alternarAutorizacionTestimonio(idTestimonio: string): void {
-    this.testimonios.update((lista) =>
-      lista.map((t) => (t.id === idTestimonio ? { ...t, autorizado: !t.autorizado } : t))
-    );
-    this.guardarEstado();
+    void this.actualizarVisibilidadTestimonio(idTestimonio);
+  }
+
+  async actualizarVisibilidadTestimonio(idTestimonio: string): Promise<ResultadoOperacion> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para editar opiniones.' };
+    const actual = this.testimonios().find((t) => t.id === idTestimonio);
+    if (!actual) return { exito: false, mensaje: 'No se encontró la opinión.' };
+    const { data, error } = await this.supabase.client.from('testimonios')
+      .update({ esta_publicado: !actual.autorizado }).eq('id', idTestimonio).select('id').maybeSingle();
+    if (error || !data) return { exito: false, mensaje: `No se pudo guardar: ${error?.message ?? 'opinión no encontrada'}` };
+    this.testimonios.update((lista) => lista.map((t) => t.id === idTestimonio ? { ...t, autorizado: !actual.autorizado } : t));
+    return { exito: true, mensaje: 'Visibilidad de opinión actualizada.' };
+  }
+
+  async guardarTestimonio(entrada: Testimonio): Promise<ResultadoOperacion> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para editar opiniones.' };
+    if (!entrada.nombreClienta.trim() || entrada.comentario.trim().length < 5) return { exito: false, mensaje: 'Completa el nombre y una opinión de al menos cinco caracteres.' };
+    const { data, error } = await this.supabase.client.from('testimonios').update({
+      nombre_autora: entrada.nombreClienta.trim(), contenido: entrada.comentario.trim(),
+      calificacion: entrada.calificacion, esta_publicado: entrada.autorizado,
+    }).eq('id', entrada.id).select('id').maybeSingle();
+    if (error || !data) return { exito: false, mensaje: `No se pudo guardar la opinión: ${error?.message ?? 'opinión no encontrada'}` };
+    this.testimonios.update((lista) => lista.map((t) => t.id === entrada.id ? { ...entrada } : t));
+    return { exito: true, mensaje: 'Opinión guardada en Supabase.' };
+  }
+
+  async eliminarTestimonio(id: string): Promise<ResultadoOperacion> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para eliminar opiniones.' };
+    const { data, error } = await this.supabase.client.from('testimonios').delete().eq('id', id).select('id').maybeSingle();
+    if (error || !data) return { exito: false, mensaje: `No se pudo eliminar la opinión: ${error?.message ?? 'opinión no encontrada'}` };
+    this.testimonios.update((lista) => lista.filter((t) => t.id !== id));
+    return { exito: true, mensaje: 'Opinión eliminada.' };
+  }
+
+  async guardarPregunta(entrada: PreguntaFrecuente): Promise<ResultadoOperacion<PreguntaFrecuente>> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para editar preguntas.' };
+    if (!entrada.pregunta.trim() || !entrada.respuesta.trim()) return { exito: false, mensaje: 'Completa la pregunta y su respuesta.' };
+    const fila = { categoria: entrada.categoria.trim(), pregunta: entrada.pregunta.trim(), respuesta: entrada.respuesta.trim(), esta_publicado: entrada.publicada ?? true };
+    const consulta = entrada.id
+      ? await this.supabase.client.from('preguntas_frecuentes').update(fila).eq('id', entrada.id).select().single()
+      : await this.supabase.client.from('preguntas_frecuentes').insert({ ...fila, orden: this.preguntas().length }).select().single();
+    if (consulta.error || !consulta.data) return { exito: false, mensaje: `No se pudo guardar la pregunta: ${consulta.error?.message ?? 'sin respuesta de Supabase'}` };
+    const d = consulta.data as DbPreguntaFrecuente;
+    const guardada: PreguntaFrecuente = { id: d.id, categoria: d.categoria ?? 'General', pregunta: d.pregunta, respuesta: d.respuesta, publicada: d.esta_publicado };
+    this.preguntas.update((lista) => entrada.id ? lista.map((p) => p.id === entrada.id ? guardada : p) : [...lista, guardada]);
+    return { exito: true, mensaje: 'Pregunta guardada en Supabase.', datos: guardada };
+  }
+
+  async eliminarPregunta(id: string): Promise<ResultadoOperacion> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para eliminar preguntas.' };
+    const { error } = await this.supabase.client.from('preguntas_frecuentes').delete().eq('id', id);
+    if (error) return { exito: false, mensaje: `No se pudo eliminar la pregunta: ${error.message}` };
+    this.preguntas.update((lista) => lista.filter((p) => p.id !== id));
+    return { exito: true, mensaje: 'Pregunta eliminada.' };
+  }
+
+  async guardarImagenGaleria(entrada: ImagenGaleria): Promise<ResultadoOperacion<ImagenGaleria>> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para editar la galería.' };
+    if (!entrada.titulo.trim() || !/^https:\/\//i.test(entrada.imagenUrl.trim())) return { exito: false, mensaje: 'Agrega un título y una URL de imagen https pública.' };
+    const { data: especialidad } = await this.supabase.client.from('especialidades').select('id').eq('slug', entrada.categoria).maybeSingle();
+    const fila = { titulo: entrada.titulo.trim(), ruta_archivo: entrada.imagenUrl.trim(), texto_alternativo: entrada.titulo.trim(), esta_publicado: entrada.publicada ?? entrada.autorizada, muestra_clienta: false, especialidad_id: especialidad?.id ?? null, orden: this.galeria().length };
+    const consulta = entrada.id
+      ? await this.supabase.client.from('imagenes_galeria').update(fila).eq('id', entrada.id).select().single()
+      : await this.supabase.client.from('imagenes_galeria').insert(fila).select().single();
+    if (consulta.error || !consulta.data) return { exito: false, mensaje: `No se pudo guardar la imagen: ${consulta.error?.message ?? 'sin respuesta de Supabase'}` };
+    const d = consulta.data as DbImagenGaleria;
+    const guardada: ImagenGaleria = { id: d.id, titulo: d.titulo ?? 'Trabajo', categoria: entrada.categoria, imagenUrl: d.ruta_archivo, autorizada: d.esta_publicado, publicada: d.esta_publicado };
+    this.galeria.update((lista) => entrada.id ? lista.map((g) => g.id === entrada.id ? guardada : g) : [...lista, guardada]);
+    return { exito: true, mensaje: 'Imagen guardada en Supabase.', datos: guardada };
+  }
+
+  async eliminarImagenGaleria(id: string): Promise<ResultadoOperacion> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para eliminar imágenes.' };
+    const { error } = await this.supabase.client.from('imagenes_galeria').delete().eq('id', id);
+    if (error) return { exito: false, mensaje: `No se pudo eliminar la imagen: ${error.message}` };
+    this.galeria.update((lista) => lista.filter((g) => g.id !== id));
+    return { exito: true, mensaje: 'Imagen eliminada.' };
+  }
+
+  async guardarDireccion(direccion: string): Promise<ResultadoOperacion> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para cambiar la dirección.' };
+    const valor = { ...this.configuracion(), direccion: direccion.trim() };
+    const { error } = await this.supabase.client.from('contenido_sitio').upsert({ clave: 'configuracion_sitio', valor }, { onConflict: 'clave' });
+    if (error) return { exito: false, mensaje: `No se pudo guardar la dirección: ${error.message}` };
+    this.configuracion.set(valor);
+    return { exito: true, mensaje: 'Dirección guardada en Supabase.' };
   }
 
   /* ------------------------------------------------------------------ */
@@ -1240,19 +1332,20 @@ export class TiendaAli {
   }
 
   alternarDiaAtencion(diaSemana: number): void {
-    this.horarios.update((lista) =>
-      lista.map((h) =>
-        h.diaSemana === diaSemana ? { ...h, estaAbierto: !h.estaAbierto } : h
-      )
-    );
-    this.guardarEstado();
+    const actual = this.horarios().find((h) => h.diaSemana === diaSemana);
+    if (actual) void this.guardarHorario({ ...actual, estaAbierto: !actual.estaAbierto });
   }
 
-  guardarHorario(horario: HorarioAtencion): void {
-    this.horarios.update((lista) =>
-      lista.map((h) => (h.diaSemana === horario.diaSemana ? horario : h))
-    );
-    this.guardarEstado();
+  async guardarHorario(horario: HorarioAtencion): Promise<ResultadoOperacion> {
+    if (!this.supabase.habilitado || !this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora para cambiar horarios.' };
+    if (horario.estaAbierto && horario.abreALas && horario.cierraALas && horario.cierraALas <= horario.abreALas) return { exito: false, mensaje: 'La hora de cierre debe ser posterior a la de apertura.' };
+    const { data, error } = await this.supabase.client.from('horarios_atencion').update({
+      abre_a_las: horario.abreALas ?? null, cierra_a_las: horario.cierraALas ?? null,
+      esta_abierto: horario.estaAbierto,
+    }).eq('dia_semana', horario.diaSemana).select('id').maybeSingle();
+    if (error || !data) return { exito: false, mensaje: `No se pudo guardar el horario: ${error?.message ?? 'día no encontrado'}` };
+    this.horarios.update((lista) => lista.map((h) => h.diaSemana === horario.diaSemana ? horario : h));
+    return { exito: true, mensaje: 'Horario guardado en Supabase.' };
   }
 
   bloquearFecha(entrada: {
@@ -1927,21 +2020,10 @@ export class TiendaAli {
       const guardado = localStorage.getItem(CLAVE_ALMACENAMIENTO);
       if (guardado) {
         const parcial = JSON.parse(guardado) as Partial<EstadoPersistido>;
+        const { configuracion: _configuracion, testimonios: _testimonios, galeria: _galeria, preguntas: _preguntas, horarios: _horarios, ...estadoLocal } = parcial;
+        localStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(estadoLocal));
         return {
-          // La identidad de marca vive en el código, pero el resto de los
-          // textos se conserva y se limpian de referencias antiguas.
-          configuracion: {
-            ...base.configuracion,
-            ...this.limpiarAli(parcial.configuracion ?? {}),
-            nombreMarca: base.configuracion.nombreMarca,
-            esNombreProvisional: base.configuracion.esNombreProvisional,
-            usuarioInstagram: base.configuracion.usuarioInstagram,
-            telefonoWhatsapp:
-              parcial.configuracion?.telefonoWhatsapp &&
-              parcial.configuracion.telefonoWhatsapp !== '56900000000'
-                ? parcial.configuracion.telefonoWhatsapp
-                : base.configuracion.telefonoWhatsapp,
-          },
+          configuracion: base.configuracion,
           configuracionApp: this.normalizarConfiguracionApp(
             parcial.configuracionApp,
             base.configuracionApp,
@@ -1952,16 +2034,16 @@ export class TiendaAli {
           tarjetas: this.limpiarAli(parcial.tarjetas ?? base.tarjetas),
           atenciones: this.limpiarAli(parcial.atenciones ?? base.atenciones),
           promociones: this.limpiarAli(parcial.promociones ?? base.promociones),
-          testimonios: this.limpiarAli(parcial.testimonios ?? base.testimonios),
-          galeria: parcial.galeria ?? base.galeria,
-          preguntas: this.limpiarAli(parcial.preguntas ?? base.preguntas),
+          testimonios: base.testimonios,
+          galeria: base.galeria,
+          preguntas: base.preguntas,
           registros: this.limpiarAli(parcial.registros ?? base.registros),
           reservas: this.limpiarAli(parcial.reservas ?? base.reservas),
           pagos: this.limpiarAli(parcial.pagos ?? base.pagos),
           movimientos: this.limpiarAli(parcial.movimientos ?? base.movimientos),
           regalos: this.limpiarAli(parcial.regalos ?? base.regalos),
           consentimientos: this.limpiarAli(parcial.consentimientos ?? base.consentimientos),
-          horarios: parcial.horarios ?? base.horarios,
+          horarios: base.horarios,
           fechasBloqueadas: parcial.fechasBloqueadas ?? base.fechasBloqueadas,
         };
       }
@@ -1973,7 +2055,7 @@ export class TiendaAli {
 
   async cargarPublicoDesdeSupabase(): Promise<void> {
     try {
-      const [resTarjetas, resEsp, resSrv, resHorarios, resFaq, resPromociones] = await Promise.all([
+      const [resTarjetas, resEsp, resSrv, resHorarios, resFaq, resPromociones, resContenido, resGaleria, resTestimonios] = await Promise.all([
         this.supabase.client
           .from('tarjetas_fidelizacion')
           .select('*')
@@ -2003,6 +2085,9 @@ export class TiendaAli {
           .select('*')
           .eq('esta_publicado', true)
           .order('orden'),
+        this.supabase.client.rpc('obtener_direccion_sitio'),
+        this.supabase.client.from('imagenes_galeria').select('*').eq('esta_publicado', true).order('orden'),
+        this.supabase.client.from('testimonios').select('*').eq('esta_publicado', true).order('creado_en', { ascending: false }),
       ]);
 
       const tarjetasDb = (resTarjetas.data ?? []) as DbTarjetaFidelizacion[];
@@ -2011,6 +2096,12 @@ export class TiendaAli {
       const horariosDb = (resHorarios.data ?? []) as DbHorarioAtencion[];
       const faqDb = (resFaq.data ?? []) as DbPreguntaFrecuente[];
       const promocionesDb = (resPromociones.data ?? []) as DbPromocion[];
+      const galeriaDb = (resGaleria.data ?? []) as DbImagenGaleria[];
+      const testimoniosDb = (resTestimonios.data ?? []) as DbTestimonio[];
+
+      if (!resContenido.error && typeof resContenido.data === 'string') {
+        this.configuracion.update((actual) => ({ ...actual, direccion: resContenido.data as string }));
+      }
 
       const codigoAEsp: Record<string, IdEspecialidad> = {
         UNA: 'unas',
@@ -2077,7 +2168,7 @@ export class TiendaAli {
         this.servicios.set(this.limpiarAli(serviciosMapeados));
       }
 
-      if (horariosDb.length > 0) {
+      if (!resHorarios.error) {
         this.horarios.set(
           horariosDb.map((h) => ({
             id: h.id,
@@ -2089,7 +2180,7 @@ export class TiendaAli {
         );
       }
 
-      if (faqDb.length > 0) {
+      if (!resFaq.error) {
         this.preguntas.set(
           this.limpiarAli(
             faqDb.map((f) => ({
@@ -2097,9 +2188,25 @@ export class TiendaAli {
               categoria: f.categoria ?? 'General',
               pregunta: f.pregunta,
               respuesta: f.respuesta,
+              publicada: f.esta_publicado,
             }))
           )
         );
+      }
+
+      if (!resGaleria.error) {
+        this.galeria.set(galeriaDb.map((g) => ({
+          id: g.id, titulo: g.titulo ?? 'Trabajo', categoria: (espDb.find((e) => e.id === g.especialidad_id)?.slug ?? 'faciales') as CategoriaCatalogo,
+          imagenUrl: g.ruta_archivo, autorizada: g.esta_publicado, publicada: g.esta_publicado,
+        })));
+      }
+
+      if (!resTestimonios.error) {
+        this.testimonios.set(testimoniosDb.map((t) => ({
+          id: t.id, nombreClienta: t.nombre_autora, comentario: t.contenido,
+          calificacion: t.calificacion ?? 5, servicioTexto: 'Atención en estudio',
+          autorizado: t.esta_publicado,
+        })));
       }
 
       if (promocionesDb.length > 0) {
@@ -2313,6 +2420,7 @@ export class TiendaAli {
         .maybeSingle();
       this.adminAutenticado.set(!error && Boolean(data));
       if (!error && data) {
+        void this.cargarContenidoAdminDesdeSupabase();
         this.registrarLog('Inicio de sesión admin', 'Acceso al panel administrativo.', 'Administración');
       }
       return !error && Boolean(data);
@@ -2320,6 +2428,26 @@ export class TiendaAli {
       this.adminAutenticado.set(false);
       return false;
     }
+  }
+
+  private async cargarContenidoAdminDesdeSupabase(): Promise<void> {
+    const [testimonios, preguntas, galeria, especialidades] = await Promise.all([
+      this.supabase.client.from('testimonios').select('*').order('creado_en', { ascending: false }),
+      this.supabase.client.from('preguntas_frecuentes').select('*').order('orden'),
+      this.supabase.client.from('imagenes_galeria').select('*').order('orden'),
+      this.supabase.client.from('especialidades').select('id, slug'),
+    ]);
+    if (!testimonios.error && testimonios.data) this.testimonios.set((testimonios.data as DbTestimonio[]).map((t) => ({
+      id: t.id, nombreClienta: t.nombre_autora, comentario: t.contenido, calificacion: t.calificacion ?? 5,
+      servicioTexto: 'Atención en estudio', autorizado: t.esta_publicado,
+    })));
+    if (!preguntas.error && preguntas.data) this.preguntas.set((preguntas.data as DbPreguntaFrecuente[]).map((f) => ({
+      id: f.id, categoria: f.categoria ?? 'General', pregunta: f.pregunta, respuesta: f.respuesta, publicada: f.esta_publicado,
+    })));
+    if (!galeria.error && galeria.data) this.galeria.set((galeria.data as DbImagenGaleria[]).map((g) => ({
+      id: g.id, titulo: g.titulo ?? 'Trabajo', categoria: (especialidades.data?.find((e) => e.id === g.especialidad_id)?.slug ?? 'faciales') as CategoriaCatalogo, imagenUrl: g.ruta_archivo,
+      autorizada: g.esta_publicado, publicada: g.esta_publicado,
+    })));
   }
 
   private async cargarClientaPorAuth(authUserId: string, correo: string): Promise<void> {
@@ -2405,8 +2533,7 @@ export class TiendaAli {
 
   private guardarEstado(): void {
     try {
-      const payload: EstadoPersistido = {
-        configuracion: this.configuracion(),
+      const payload: Partial<EstadoPersistido> = {
         configuracionApp: this.configuracionApp(),
         programas: this.programas(),
         servicios: this.servicios(),
@@ -2414,16 +2541,12 @@ export class TiendaAli {
         tarjetas: this.tarjetas(),
         atenciones: this.atenciones(),
         promociones: this.promociones(),
-        testimonios: this.testimonios(),
-        galeria: this.galeria(),
-        preguntas: this.preguntas(),
         registros: this.registros(),
         reservas: this.reservas(),
         pagos: this.pagos(),
         movimientos: this.movimientos(),
         regalos: this.regalos(),
         consentimientos: this.consentimientos(),
-        horarios: this.horarios(),
         fechasBloqueadas: this.fechasBloqueadas(),
       };
       localStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(payload));

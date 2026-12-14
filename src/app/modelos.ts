@@ -286,6 +286,7 @@ export interface ImagenGaleria {
   categoria: CategoriaCatalogo;
   imagenUrl: string;
   autorizada: boolean;
+  publicada?: boolean;
 }
 
 export interface PreguntaFrecuente {
@@ -293,6 +294,7 @@ export interface PreguntaFrecuente {
   categoria: string;
   pregunta: string;
   respuesta: string;
+  publicada?: boolean;
 }
 
 export interface RegistroActividad {

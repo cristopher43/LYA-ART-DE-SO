@@ -6,8 +6,11 @@ import {
   EstadoPago,
   FinalidadConsentimiento,
   IdEspecialidad,
+  ImagenGaleria,
+  PreguntaFrecuente,
   Promocion,
   Servicio,
+  Testimonio,
 } from '../modelos';
 import { TiendaAli } from '../tienda';
 import {
@@ -93,11 +96,15 @@ export class PanelAdmin {
   correoNuevaClienta = '';
 
   readonly servicioEditando = signal<Servicio | null>(null);
+  readonly testimonioEditando = signal<Testimonio | null>(null);
+  readonly preguntaEditando = signal<PreguntaFrecuente | null>(null);
+  readonly imagenGaleriaEditando = signal<ImagenGaleria | null>(null);
   categoriaNuevaTexto = '';
   precioInput = '';
   precioAproximado = false;
   duracionMinutosInput: number | null = 60;
   beneficiosTexto = '';
+  formDireccion = this.tienda.configuracion().direccion;
 
   // Reservas
   motivoCancelacion = '';
@@ -938,6 +945,74 @@ export class PanelAdmin {
   guardarConfiguracion(): void {
     this.tienda.actualizarConfiguracionApp(this.formConfig);
     this.mostrarAviso(true, 'Configuración guardada.');
+  }
+
+  async cambiarVisibilidadTestimonio(id: string): Promise<void> {
+    const res = await this.tienda.actualizarVisibilidadTestimonio(id);
+    this.mostrarRes(res);
+  }
+
+  editarTestimonio(item: Testimonio): void { this.testimonioEditando.set({ ...item }); }
+  editarPregunta(item: PreguntaFrecuente): void { this.preguntaEditando.set({ ...item }); }
+  editarImagenGaleria(item: ImagenGaleria): void { this.imagenGaleriaEditando.set({ ...item }); }
+
+  async cambiarHorario(horario: import('../modelos').HorarioAtencion, campo: 'abreALas' | 'cierraALas', valor: string): Promise<void> {
+    const res = await this.tienda.guardarHorario({ ...horario, [campo]: valor });
+    this.mostrarRes(res);
+  }
+
+  async alternarHorario(diaSemana: number): Promise<void> {
+    const actual = this.tienda.horarios().find((h) => h.diaSemana === diaSemana);
+    if (!actual) return;
+    this.mostrarRes(await this.tienda.guardarHorario({ ...actual, estaAbierto: !actual.estaAbierto }));
+  }
+
+  async guardarTestimonioAdmin(): Promise<void> {
+    const item = this.testimonioEditando();
+    if (!item) return;
+    const res = await this.tienda.guardarTestimonio(item);
+    this.mostrarRes(res);
+    if (res.exito) this.testimonioEditando.set(null);
+  }
+
+  async borrarTestimonio(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.eliminarTestimonio(id));
+  }
+
+  nuevaPregunta(): void {
+    this.preguntaEditando.set({ id: '', categoria: 'General', pregunta: '', respuesta: '', publicada: true });
+  }
+
+  async guardarPreguntaAdmin(): Promise<void> {
+    const item = this.preguntaEditando();
+    if (!item) return;
+    const res = await this.tienda.guardarPregunta(item);
+    this.mostrarRes(res);
+    if (res.exito) this.preguntaEditando.set(null);
+  }
+
+  async borrarPregunta(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.eliminarPregunta(id));
+  }
+
+  nuevaImagenGaleria(): void {
+    this.imagenGaleriaEditando.set({ id: '', titulo: '', categoria: 'faciales', imagenUrl: '', autorizada: true, publicada: true });
+  }
+
+  async guardarImagenGaleriaAdmin(): Promise<void> {
+    const item = this.imagenGaleriaEditando();
+    if (!item) return;
+    const res = await this.tienda.guardarImagenGaleria(item);
+    this.mostrarRes(res);
+    if (res.exito) this.imagenGaleriaEditando.set(null);
+  }
+
+  async borrarImagenGaleria(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.eliminarImagenGaleria(id));
+  }
+
+  async guardarDireccionAdmin(): Promise<void> {
+    this.mostrarRes(await this.tienda.guardarDireccion(this.formDireccion));
   }
 
   private mostrarRes(res: { exito: boolean; mensaje: string }): void {
