@@ -245,8 +245,8 @@ export class MiCuenta {
     this.mensajeEstado.set('');
   }
 
-  cancelarReserva(reserva: Reserva): void {
-    const res = this.tienda.cancelarReserva(
+  async cancelarReserva(reserva: Reserva): Promise<void> {
+    const res = await this.tienda.cancelarReserva(
       reserva.id,
       'Cancelada por la clienta desde su cuenta.'
     );

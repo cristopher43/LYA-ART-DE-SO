@@ -43,6 +43,7 @@ export class Reservar {
   readonly reservaCreada = signal<Reserva | null>(null);
   readonly mensajeReserva = signal('');
   readonly datosCopiados = signal(false);
+  readonly enviando = signal(false);
   readonly categoriaSeleccionada = signal<CategoriaCatalogo>(
     this.tienda.serviciosActivos()[0]?.categoria ?? 'faciales'
   );
@@ -111,7 +112,8 @@ export class Reservar {
     if (res.exito) this.identificador = '';
   }
 
-  solicitarReserva(): void {
+  async solicitarReserva(): Promise<void> {
+    if (this.enviando()) return;
     let clienta = this.tienda.clientaActiva();
     if (!clienta) {
       const existente =
@@ -128,7 +130,7 @@ export class Reservar {
         });
         if (!reg.exito || !reg.datos) {
           this.mensajeReserva.set(
-            reg.mensaje || 'Ingresa tu nombre completo y un número de teléfono válido.'
+            reg.mensaje || 'Ingresa tu nombre completo y un n?mero de tel?fono v?lido.'
           );
           return;
         }
@@ -141,31 +143,37 @@ export class Reservar {
     }
 
     const comienzaEn = combinarFechaHora(this.fecha, this.hora);
-    const res = this.tienda.crearReserva({
-      idClienta: clienta.id,
-      idServicio: this.idServicio,
-      comienzaEn,
-      notasClienta: this.notas,
-    });
-
-    if (!res.exito || !res.datos) {
-      this.mensajeReserva.set(res.mensaje);
-      return;
-    }
-
+    this.enviando.set(true);
     this.mensajeReserva.set('');
-    this.notas = '';
-    this.reservaCreada.set(res.datos);
+    try {
+      const res = await this.tienda.crearReserva({
+        idClienta: clienta.id,
+        idServicio: this.idServicio,
+        comienzaEn,
+        notasClienta: this.notas,
+      });
 
-    // La confirmación aparece arriba del formulario: llevamos la vista ahí
-    // para que la clienta no tenga que subir manualmente.
-    setTimeout(() => {
-      const bloque = this.bloqueConfirmacion()?.nativeElement;
-      if (!bloque) return;
-      const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      bloque.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'start' });
-      bloque.focus({ preventScroll: true });
-    });
+      if (!res.exito || !res.datos) {
+        this.mensajeReserva.set(res.mensaje);
+        return;
+      }
+
+      this.mensajeReserva.set('');
+      this.notas = '';
+      this.reservaCreada.set(res.datos);
+
+      // La confirmaci?n aparece arriba del formulario: llevamos la vista ah?
+      // para que la clienta no tenga que subir manualmente.
+      setTimeout(() => {
+        const bloque = this.bloqueConfirmacion()?.nativeElement;
+        if (!bloque) return;
+        const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        bloque.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'start' });
+        bloque.focus({ preventScroll: true });
+      });
+    } finally {
+      this.enviando.set(false);
+    }
   }
 
   nuevaSolicitud(): void {
