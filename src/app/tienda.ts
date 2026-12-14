@@ -384,7 +384,7 @@ export class TiendaAli {
     }
   }
 
-  async solicitarAccesoAdmin(correo: string): Promise<{ exito: boolean; mensaje: string }> {
+  async iniciarSesionAdmin(correo: string, clave: string): Promise<{ exito: boolean; mensaje: string }> {
     if (!this.supabase.habilitado) {
       return { exito: false, mensaje: 'El acceso administrativo requiere conexión con Supabase.' };
     }
@@ -393,18 +393,21 @@ export class TiendaAli {
       return { exito: false, mensaje: 'Ingresa un correo electrónico válido.' };
     }
     try {
-      const { error } = await this.supabase.client.auth.signInWithOtp({
+      const { data, error } = await this.supabase.client.auth.signInWithPassword({
         email,
-        options: {
-          shouldCreateUser: false,
-          emailRedirectTo: `${window.location.origin}/admin`,
-        },
+        password: clave,
       });
       if (error) throw error;
+      const autorizado = await this.verificarPerfilAdministrador(data.user.id);
+      if (!autorizado) {
+        await this.supabase.client.auth.signOut();
+        return { exito: false, mensaje: 'Esta cuenta no tiene permisos de administración.' };
+      }
+      return { exito: true, mensaje: '' };
     } catch {
-      return { exito: false, mensaje: 'No se pudo enviar el enlace. Verifica el correo e inténtalo nuevamente.' };
+      this.adminAutenticado.set(false);
+      return { exito: false, mensaje: 'Correo o contraseña incorrectos. Verifica los datos e inténtalo nuevamente.' };
     }
-    return { exito: true, mensaje: `Enviamos un enlace de acceso a ${email}. Revisa tu correo y la carpeta de spam.` };
   }
 
   async cerrarSesionAdmin(): Promise<void> {
@@ -2239,7 +2242,7 @@ export class TiendaAli {
     }
   }
 
-  private async verificarPerfilAdministrador(userId: string): Promise<void> {
+  private async verificarPerfilAdministrador(userId: string): Promise<boolean> {
     try {
       const { data, error } = await this.supabase.client
         .from('perfiles_administradores')
@@ -2251,8 +2254,10 @@ export class TiendaAli {
       if (!error && data) {
         this.registrarLog('Inicio de sesión admin', 'Acceso al panel administrativo.', 'Administración');
       }
+      return !error && Boolean(data);
     } catch {
       this.adminAutenticado.set(false);
+      return false;
     }
   }
 

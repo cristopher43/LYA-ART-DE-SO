@@ -68,6 +68,7 @@ export class PanelAdmin {
   ];
 
   correoAdmin = '';
+  claveAdmin = '';
   readonly enviandoAccesoAdmin = signal(false);
   readonly errorIngreso = signal('');
   readonly pestanaActiva = signal<PestanaAdmin>('resumen');
@@ -212,9 +213,10 @@ export class PanelAdmin {
   async ingresarAdmin(): Promise<void> {
     this.enviandoAccesoAdmin.set(true);
     try {
-      const resultado = await this.tienda.solicitarAccesoAdmin(this.correoAdmin);
+      const resultado = await this.tienda.iniciarSesionAdmin(this.correoAdmin, this.claveAdmin);
       this.errorIngreso.set(resultado.mensaje);
       this.estadoExito.set(resultado.exito);
+      if (resultado.exito) this.claveAdmin = '';
     } catch {
       this.errorIngreso.set('No se pudo enviar el enlace. Inténtalo nuevamente.');
       this.estadoExito.set(false);

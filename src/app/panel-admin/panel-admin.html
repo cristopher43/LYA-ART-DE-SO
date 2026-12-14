@@ -9,13 +9,13 @@
         Panel administrativo
       </h1>
       <p class="mt-2 text-sm text-on-surface-variant">
-        Te enviaremos un enlace seguro al correo autorizado para gestionar el sitio.
+        Ingresa con el correo y la contraseña de la cuenta administrativa.
       </p>
 
       <form (ngSubmit)="ingresarAdmin()" class="mt-6 space-y-4">
         <div>
           <label for="correo-admin" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-            Correo de administración
+            Correo
           </label>
           <input
             id="correo-admin"
@@ -27,6 +27,20 @@
             spellcheck="false"
             required
             placeholder="nombre@correo.com"
+            class="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+          />
+        </div>
+        <div>
+          <label for="clave-admin" class="block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+            Contraseña
+          </label>
+          <input
+            id="clave-admin"
+            type="password"
+            [(ngModel)]="claveAdmin"
+            name="claveAdmin"
+            autocomplete="current-password"
+            required
             class="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </div>
@@ -42,12 +56,12 @@
           [disabled]="enviandoAccesoAdmin()"
           class="w-full rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary/90"
         >
-          {{ enviandoAccesoAdmin() ? 'Enviando enlace…' : 'Enviar enlace de acceso' }}
+          {{ enviandoAccesoAdmin() ? 'Ingresando…' : 'Ingresar al panel' }}
         </button>
       </form>
 
       <p class="mt-5 rounded-xl bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface-variant">
-        Solo las cuentas habilitadas como administradoras pueden ingresar. El enlace es de un solo uso.
+        El acceso queda limitado a cuentas activas de administración.
       </p>
     </div>
   } @else {
