@@ -1145,60 +1145,52 @@
             </div>
           }
 
-          <div class="mt-4 space-y-2">
+          <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @for (srv of tienda.servicios(); track srv.id) {
-              <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container-low/50 px-4 py-3 text-xs">
-                <div class="flex min-w-0 items-center gap-3">
-                  <img [src]="srv.imagenUrl" [alt]="srv.nombre" loading="lazy" class="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                  <div class="min-w-0">
-                    <p class="text-sm font-semibold text-on-surface">
-                      {{ srv.nombre }}
-                      @if (!srv.activo) { <span class="text-error">(Oculto)</span> }
-                      @if (srv.destacado) { <span class="text-primary">(Destacado)</span> }
-                    </p>
-                    <p class="text-on-surface-variant">
-                      {{ tienda.obtenerEtiquetaCategoria(srv.categoria) }} · {{ srv.duracionTexto }} · {{ srv.precioTexto }}
-                    </p>
+              <article class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface">
+                <img [src]="srv.imagenUrl" [alt]="srv.nombre" loading="lazy" class="h-36 w-full object-cover" />
+                <div class="flex flex-1 flex-col p-4">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="rounded-full bg-primary-container/50 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                      {{ tienda.obtenerEtiquetaCategoria(srv.categoria) }}
+                    </span>
+                    <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold" [class]="srv.activo ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-high text-on-surface-variant'">
+                      {{ srv.activo ? 'Visible' : 'Oculto' }}
+                    </span>
+                    @if (srv.destacado) {
+                      <span class="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">Destacado</span>
+                    }
+                  </div>
+                  <h3 class="mt-3 text-sm font-semibold text-on-surface">{{ srv.nombre }}</h3>
+                  <p class="mt-1 line-clamp-2 min-h-8 text-xs leading-relaxed text-on-surface-variant">{{ srv.descripcion }}</p>
+                  <dl class="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-surface-container-low p-3 text-xs">
+                    <div>
+                      <dt class="text-on-surface-variant">Duración</dt>
+                      <dd class="mt-0.5 font-semibold text-on-surface">{{ srv.duracionTexto }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-on-surface-variant">Precio</dt>
+                      <dd class="mt-0.5 font-semibold text-on-surface">{{ srv.precioTexto }}</dd>
+                    </div>
+                  </dl>
+                  <div class="mt-auto flex flex-wrap gap-2 pt-4">
+                    <button type="button" (click)="editarServicio(srv)" class="rounded-full border border-outline-variant px-3 py-1.5 font-medium text-on-surface hover:bg-surface-container-low">Editar</button>
+                    <button type="button" (click)="alternarServicio(srv)" class="rounded-full bg-surface-container px-3 py-1.5 font-medium text-on-surface-variant hover:bg-surface-container-high">
+                      {{ srv.activo ? 'Ocultar' : 'Mostrar' }}
+                    </button>
+                    <button type="button" (click)="eliminarServicio(srv)" class="rounded-full border border-error/40 px-3 py-1.5 font-medium text-error hover:bg-error-container/30">Eliminar</button>
                   </div>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                  <button type="button" (click)="editarServicio(srv)" class="rounded-full border border-outline-variant bg-surface px-3 py-1 font-medium">Editar</button>
-                  <button type="button" (click)="alternarServicio(srv)" class="rounded-full bg-surface-container px-3 py-1 font-medium">
-                    {{ srv.activo ? 'Ocultar' : 'Mostrar' }}
-                  </button>
-                  <button type="button" (click)="eliminarServicio(srv)" class="rounded-full border border-error/40 px-3 py-1 font-medium text-error">
-                    Eliminar
-                  </button>
-                </div>
-              </div>
+              </article>
+            } @empty {
+              <p class="rounded-2xl border border-dashed border-outline-variant p-5 text-sm text-on-surface-variant sm:col-span-2 xl:col-span-3">
+                Aún no hay servicios. Usa “Agregar servicio” para crear el primero.
+              </p>
             }
           </div>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
-          <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
-            <h2 class="font-serif text-xl font-medium text-on-surface">Promociones</h2>
-            <div class="mt-4 space-y-2.5">
-              @for (p of tienda.promociones(); track p.id) {
-                <div class="flex items-center justify-between gap-2 rounded-2xl bg-surface-container-low/60 p-3.5 text-xs">
-                  <div>
-                    <p class="font-semibold text-on-surface">{{ p.titulo }}</p>
-                    <p class="text-on-surface-variant">{{ p.precioPromoTexto }}</p>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="tienda.alternarPromocion(p.id)"
-                    class="rounded-full px-3 py-1 font-semibold"
-                    [class]="p.activa ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'"
-                  >
-                    {{ p.activa ? 'Activa' : 'Inactiva' }}
-                  </button>
-                </div>
-              }
-            </div>
-          </div>
-
-          <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
+        <div class="rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
             <h2 class="font-serif text-xl font-medium text-on-surface">Testimonios autorizados</h2>
             <div class="mt-4 space-y-2.5">
               @for (t of tienda.testimonios(); track t.id) {
@@ -1218,13 +1210,12 @@
                 </div>
               }
             </div>
-          </div>
         </div>
 
         <div class="mt-6 rounded-3xl border border-outline-variant/40 bg-surface-container-lowest p-6">
-          <h2 class="font-serif text-xl font-medium text-on-surface">Promociones</h2>
+          <h2 class="font-serif text-2xl font-medium text-on-surface">Promociones del sitio</h2>
           <p class="mt-1 text-xs text-on-surface-variant">
-            Crea, edita, pausa o elimina las promociones visibles en la web.
+            Crea y administra todas las promociones. Puedes editar sus datos, pausarlas o eliminarlas.
           </p>
 
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1297,9 +1288,9 @@
             }
           </div>
 
-          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @for (promo of tienda.promociones(); track promo.id) {
-              <div class="flex flex-col justify-between rounded-2xl border border-outline-variant/40 bg-surface p-4 text-xs">
+              <article class="flex min-w-0 flex-col justify-between rounded-2xl border border-outline-variant/40 bg-surface p-4 text-xs">
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="rounded-full bg-primary-container/50 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
@@ -1310,7 +1301,13 @@
                     </span>
                   </div>
                   <p class="mt-2 text-sm font-semibold text-on-surface">{{ promo.titulo }}</p>
-                  <p class="text-on-surface-variant">{{ promo.descripcion }}</p>
+                  <p class="mt-1 line-clamp-3 min-h-10 leading-relaxed text-on-surface-variant">{{ promo.descripcion || 'Sin descripción' }}</p>
+                  <div class="mt-3 flex items-baseline gap-2 rounded-xl bg-surface-container-low px-3 py-2">
+                    @if (promo.precioOriginalTexto) {
+                      <span class="text-on-surface-variant line-through">{{ promo.precioOriginalTexto }}</span>
+                    }
+                    <span class="font-semibold text-primary">{{ promo.precioPromoTexto || 'Precio no definido' }}</span>
+                  </div>
                 </div>
                 <div class="mt-3 flex flex-wrap gap-2">
                   <button
@@ -1335,7 +1332,11 @@
                     Eliminar
                   </button>
                 </div>
-              </div>
+              </article>
+            } @empty {
+              <p class="rounded-2xl border border-dashed border-outline-variant p-5 text-sm text-on-surface-variant sm:col-span-2 xl:col-span-3">
+                Aún no hay promociones. Completa el formulario para crear la primera.
+              </p>
             }
           </div>
         </div>
