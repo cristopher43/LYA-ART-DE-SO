@@ -2673,6 +2673,8 @@ export class TiendaAli {
       this.adminAutenticado.set(!error && Boolean(data));
       if (!error && data) {
         void this.cargarContenidoAdminDesdeSupabase();
+        void this.cargarAdminDesdeSupabase();
+        void this.cargarAgenda();
         this.registrarLog('Inicio de sesión admin', 'Acceso al panel administrativo.', 'Administración');
       }
       return !error && Boolean(data);
