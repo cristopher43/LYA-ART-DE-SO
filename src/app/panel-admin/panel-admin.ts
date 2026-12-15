@@ -866,25 +866,25 @@ export class PanelAdmin {
 
   /* ----------------------------- Reservas ----------------------------- */
 
-  confirmarReserva(id: string): void {
-    this.mostrarRes(this.tienda.confirmarReserva(id));
+  async confirmarReserva(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.confirmarReserva(id));
   }
 
-  esperarAbono(id: string): void {
-    this.mostrarRes(this.tienda.marcarReservaEsperaAbono(id));
+  async esperarAbono(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.marcarReservaEsperaAbono(id));
   }
 
-  cancelarReserva(id: string): void {
-    this.mostrarRes(this.tienda.cancelarReserva(id, this.motivoCancelacion, true));
+  async cancelarReserva(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.cancelarReserva(id, this.motivoCancelacion, true));
     this.motivoCancelacion = '';
   }
 
-  finalizarReserva(id: string): void {
-    this.mostrarRes(this.tienda.finalizarReserva(id));
+  async finalizarReserva(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.finalizarReserva(id));
   }
 
-  noShowReserva(id: string): void {
-    this.mostrarRes(this.tienda.marcarReservaNoShow(id));
+  async noShowReserva(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.marcarReservaNoShow(id));
   }
 
   /* ------------------------------ Pagos ------------------------------- */
@@ -908,17 +908,17 @@ export class PanelAdmin {
 
   /* ------------------------------ Agenda ------------------------------ */
 
-  guardarBloqueo(): void {
+  async guardarBloqueo(): Promise<void> {
     if (!this.bloqueoDesde || !this.bloqueoHasta) {
       this.mostrarAviso(false, 'Indica el inicio y el término del bloqueo.');
       return;
     }
-    const res = this.tienda.bloquearFecha({
+    const res = await this.tienda.bloquearFecha({
       comienzaEn: new Date(this.bloqueoDesde).toISOString(),
       terminaEn: new Date(this.bloqueoHasta).toISOString(),
       motivo: this.motivoBloqueo,
     });
-    this.mostrarAviso(res.exito, res.mensaje);
+    this.mostrarRes(res);
     if (res.exito) {
       this.motivoBloqueo = '';
       this.bloqueoDesde = '';
@@ -926,9 +926,8 @@ export class PanelAdmin {
     }
   }
 
-  eliminarBloqueo(id: string): void {
-    this.tienda.eliminarFechaBloqueada(id);
-    this.mostrarAviso(true, 'Bloqueo eliminado.');
+  async eliminarBloqueo(id: string): Promise<void> {
+    this.mostrarRes(await this.tienda.eliminarFechaBloqueada(id));
   }
 
   /* ------------------------------ Regalos ----------------------------- */
