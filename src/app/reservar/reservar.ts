@@ -1,8 +1,12 @@
 import { Component, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { CategoriaCatalogo, Reserva, Servicio } from '../modelos';
+import { CategoriaCatalogo, EstadoReserva, Reserva, Servicio } from '../modelos';
 import { TiendaAli } from '../tienda';
+import { etiquetaReserva } from '../core/estados';
+
+/** Guarda la última solicitud sin cuenta para poder consultar su estado al volver. */
+const CLAVE_RESERVA_LOCAL = 'artdesoi.reservaPendiente';
 import {
   DIAS_SEMANA,
   combinarFechaHora,
@@ -40,7 +44,12 @@ export class Reservar {
   hora = '10:00';
   notas = '';
 
+  readonly etiquetaConfirmada = etiquetaReserva('confirmed');
   readonly reservaCreada = signal<Reserva | null>(null);
+  readonly telefonoReserva = signal('');
+  readonly estadoPublico = signal<string | null>(null);
+  readonly mensajeEstado = signal('');
+  readonly consultandoEstado = signal(false);
   readonly mensajeReserva = signal('');
   readonly datosCopiados = signal(false);
   readonly enviando = signal(false);
@@ -85,6 +94,17 @@ export class Reservar {
   }
 
   constructor() {
+    try {
+      const guardado = localStorage.getItem(CLAVE_RESERVA_LOCAL);
+      if (guardado) {
+        const datos = JSON.parse(guardado) as { reserva: Reserva; telefono: string };
+        this.reservaCreada.set(datos.reserva);
+        this.telefonoReserva.set(datos.telefono);
+      }
+    } catch {
+      localStorage.removeItem(CLAVE_RESERVA_LOCAL);
+    }
+
     const solicitado = this.ruta.snapshot.queryParamMap.get('servicio');
     const activos = this.tienda.serviciosActivos();
     const inicial =
@@ -130,7 +150,7 @@ export class Reservar {
         });
         if (!reg.exito || !reg.datos) {
           this.mensajeReserva.set(
-            reg.mensaje || 'Ingresa tu nombre completo y un n?mero de tel?fono v?lido.'
+            reg.mensaje || 'Ingresa tu nombre completo y un número de teléfono válido.'
           );
           return;
         }
@@ -161,8 +181,15 @@ export class Reservar {
       this.mensajeReserva.set('');
       this.notas = '';
       this.reservaCreada.set(res.datos);
+      this.telefonoReserva.set(clienta.telefono);
+      this.estadoPublico.set(null);
+      this.mensajeEstado.set('');
+      localStorage.setItem(
+        CLAVE_RESERVA_LOCAL,
+        JSON.stringify({ reserva: res.datos, telefono: clienta.telefono })
+      );
 
-      // La confirmaci?n aparece arriba del formulario: llevamos la vista ah?
+      // La confirmación aparece arriba del formulario: llevamos la vista ahí
       // para que la clienta no tenga que subir manualmente.
       setTimeout(() => {
         const bloque = this.bloqueConfirmacion()?.nativeElement;
@@ -176,7 +203,41 @@ export class Reservar {
     }
   }
 
+  /** Enlace para agregar la hora confirmada a Google Calendar. */
+  enlaceCalendario(): string {
+    const reserva = this.reservaCreada();
+    if (!reserva) return '';
+    const nombre = this.tienda.obtenerServicio(reserva.idServicio)?.nombre ?? 'Atención';
+    return this.tienda.generarEnlaceGoogleCalendar(
+      `Hora en Art de Soi · ${nombre}`,
+      reserva.comienzaEn,
+      reserva.terminaEn,
+      `Duración: ${reserva.duracionMinutosCopia} minutos`
+    );
+  }
+
+  /** Consulta en el servidor si la solicitud ya fue confirmada o cancelada. */
+  async actualizarEstado(): Promise<void> {
+    const reserva = this.reservaCreada();
+    if (!reserva || this.consultandoEstado()) return;
+    this.consultandoEstado.set(true);
+    this.mensajeEstado.set('');
+    try {
+      const res = await this.tienda.consultarEstadoReservaPublica(reserva.id, this.telefonoReserva());
+      if (res.exito && res.datos) {
+        this.estadoPublico.set(etiquetaReserva(res.datos.estado as EstadoReserva));
+      } else {
+        this.mensajeEstado.set(res.mensaje);
+      }
+    } finally {
+      this.consultandoEstado.set(false);
+    }
+  }
+
   nuevaSolicitud(): void {
+    localStorage.removeItem(CLAVE_RESERVA_LOCAL);
+    this.estadoPublico.set(null);
+    this.mensajeEstado.set('');
     this.reservaCreada.set(null);
     this.mensajeReserva.set('');
   }

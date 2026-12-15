@@ -129,7 +129,7 @@ export class TiendaAli {
   readonly consentimientos = signal<Consentimiento[]>(this.estadoInicial.consentimientos);
   readonly horarios = signal<HorarioAtencion[]>(this.estadoInicial.horarios);
   readonly fechasBloqueadas = signal<FechaBloqueada[]>(this.estadoInicial.fechasBloqueadas);
-  /** Rangos ocupados (reservas + bloqueos) le?dos desde Supabase para la agenda p?blica. */
+  /** Rangos ocupados (reservas + bloqueos) leídos desde Supabase para la agenda pública. */
   readonly rangosOcupados = signal<{ comienzaEn: string; terminaEn: string }[]>([]);
 
   readonly idClientaActiva = signal<string | null>(this.leerSesionClienta());
@@ -1195,6 +1195,28 @@ export class TiendaAli {
     });
   }
 
+  /** Consulta el estado de una reserva sin cuenta, validando el teléfono en servidor. */
+  async consultarEstadoReservaPublica(
+    idReserva: string,
+    telefono: string
+  ): Promise<ResultadoOperacion<{ estado: string }>> {
+    if (!this.supabase.habilitado) {
+      return { exito: false, mensaje: 'No es posible consultar el estado en este momento.' };
+    }
+    const { data, error } = await this.supabase.client.rpc('consultar_reserva_publica', {
+      p_id: idReserva,
+      p_telefono: telefono,
+    });
+    if (error) {
+      return { exito: false, mensaje: 'No pudimos consultar el estado. Intenta de nuevo o escríbenos por WhatsApp.' };
+    }
+    const fila = Array.isArray(data) ? data[0] : null;
+    if (!fila) {
+      return { exito: false, mensaje: 'No encontramos esa reserva con ese teléfono.' };
+    }
+    return { exito: true, mensaje: '', datos: { estado: String(fila.estado_actual) } };
+  }
+
   async crearReserva(entrada: {
     idClienta: string;
     idServicio: string;
@@ -1204,7 +1226,7 @@ export class TiendaAli {
     const clienta = this.clientas().find((c) => c.id === entrada.idClienta);
     const servicio = this.servicios().find((s) => s.id === entrada.idServicio);
     if (!clienta || !servicio) {
-      return { exito: false, mensaje: 'Clienta o servicio no v?lido.' };
+      return { exito: false, mensaje: 'Clienta o servicio no válido.' };
     }
 
     const duracion = this.duracionServicio(servicio);
@@ -1218,7 +1240,7 @@ export class TiendaAli {
       return {
         exito: false,
         mensaje:
-          'Ese horario no est? disponible. Revisa los d?as de atenci?n, los bloqueos o elige otra hora.',
+          'Ese horario no está disponible. Revisa los días de atención, los bloqueos o elige otra hora.',
       };
     }
 
@@ -1252,7 +1274,7 @@ export class TiendaAli {
             ? 'Esa hora acaba de ser tomada. Elige otra.'
             : error.code === '22023'
               ? error.message
-              : 'No pudimos guardar tu solicitud. Intenta de nuevo.';
+              : 'No pudimos guardar tu solicitud. Intenta de nuevo o escríbenos por WhatsApp.';
         return { exito: false, mensaje };
       }
 
@@ -1266,7 +1288,7 @@ export class TiendaAli {
         terminaEn,
         precioListaCopia: precio,
         precioAcordadoClp: precio,
-        abonoRequeridoClp: 10000,
+        abonoRequeridoClp: this.configuracionApp().abonoRequeridoClp,
         notasClienta: entrada.notasClienta?.trim() || undefined,
         creadoEn: ahora.toISOString(),
       };
@@ -1274,7 +1296,7 @@ export class TiendaAli {
       await this.cargarAgenda();
       await this.cargarAdminDesdeSupabase();
 
-      // El correo se env?a SOLO despu?s de que Supabase confirm? la reserva.
+      // El correo se envía SOLO después de que Supabase confirmó la reserva.
       void this.notificacion.avisarNuevaReserva({
         nombreClienta: clienta.nombreCompleto,
         telefonoClienta: clienta.telefono,
@@ -1285,7 +1307,7 @@ export class TiendaAli {
 
       return {
         exito: true,
-        mensaje: 'Solicitud enviada. El equipo revisar? la disponibilidad y te confirmar? la reserva.',
+        mensaje: 'Solicitud enviada. El equipo revisará la disponibilidad y te confirmará la reserva.',
         datos: reserva,
       };
     }
@@ -1301,7 +1323,7 @@ export class TiendaAli {
       terminaEn,
       precioListaCopia: precio,
       precioAcordadoClp: precio,
-      abonoRequeridoClp: 10000,
+      abonoRequeridoClp: this.configuracionApp().abonoRequeridoClp,
       notasClienta: entrada.notasClienta?.trim() || undefined,
       creadoEn: ahora.toISOString(),
     };
@@ -1319,7 +1341,7 @@ export class TiendaAli {
 
     return {
       exito: true,
-      mensaje: 'Solicitud enviada. El equipo revisar? la disponibilidad y te confirmar? la reserva.',
+      mensaje: 'Solicitud enviada. El equipo revisará la disponibilidad y te confirmará la reserva.',
       datos: reserva,
     };
   }
@@ -1330,7 +1352,7 @@ export class TiendaAli {
     exitoMsg: string,
     motivo?: string
   ): Promise<ResultadoOperacion> {
-    if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesi?n como administradora.' };
+    if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora.' };
     if (!this.supabase.habilitado) {
       // Modo local/demo.
       const ahora = new Date().toISOString();
@@ -1360,7 +1382,7 @@ export class TiendaAli {
   }
 
   async marcarReservaEsperaAbono(idReserva: string): Promise<ResultadoOperacion> {
-    if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesi?n como administradora.' };
+    if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora.' };
     if (!this.supabase.habilitado) {
       const reserva = this.reservas().find((r) => r.id === idReserva);
       if (!reserva) return { exito: false, mensaje: 'Reserva no encontrada.' };
@@ -1371,7 +1393,7 @@ export class TiendaAli {
       this.reservas.update((lista) =>
         lista.map((r) => (r.id === idReserva ? { ...r, estado: 'awaiting_deposit', venceAbonoEn: vence } : r))
       );
-      this.registrarLog('Abono solicitado', `Reserva ${idReserva} queda esperando abono.`, 'Administraci?n');
+      this.registrarLog('Abono solicitado', `Reserva ${idReserva} queda esperando abono.`, 'Administración');
       this.guardarEstado();
       return { exito: true, mensaje: 'Reserva marcada como esperando abono.' };
     }
@@ -1382,7 +1404,7 @@ export class TiendaAli {
     });
     if (error) return { exito: false, mensaje: error.message || 'No se pudo actualizar la reserva.' };
     await Promise.all([this.cargarAdminDesdeSupabase(), this.cargarAgenda()]);
-    return { exito: true, mensaje: 'Reserva marcada como esperando abono. Cont?ctala para indicarle el abono.' };
+    return { exito: true, mensaje: 'Reserva marcada como esperando abono. Contáctala para indicarle el abono.' };
   }
 
   async cancelarReserva(
@@ -1419,19 +1441,19 @@ export class TiendaAli {
       return { exito: true, mensaje: 'Reserva cancelada.' };
     }
 
-    // Sin sesi?n (reserva r?pida): no hay permiso de UPDATE por RLS; se informa claramente.
+    // Sin sesión (reserva rápida): no hay permiso de UPDATE por RLS; se informa claramente.
     return {
       exito: false,
-      mensaje: 'Para cancelar esta reserva cont?ctanos por WhatsApp y la anulamos por ti.',
+      mensaje: 'Para cancelar esta reserva, escríbenos por WhatsApp y la anulamos por ti.',
     };
   }
 
   async finalizarReserva(idReserva: string): Promise<ResultadoOperacion> {
-    return this.cambiarEstadoReservaAdmin(idReserva, 'finished', 'Atenci?n marcada como realizada.');
+    return this.cambiarEstadoReservaAdmin(idReserva, 'finished', 'Atención marcada como realizada.');
   }
 
   async marcarReservaNoShow(idReserva: string): Promise<ResultadoOperacion> {
-    return this.cambiarEstadoReservaAdmin(idReserva, 'no_show', 'Reserva marcada como no asisti?.');
+    return this.cambiarEstadoReservaAdmin(idReserva, 'no_show', 'Reserva marcada como no asistió.');
   }
 
   hayDisponibilidad(comienzaEn: string, terminaEn: string): boolean {
@@ -1439,7 +1461,7 @@ export class TiendaAli {
     const fin = new Date(terminaEn);
     if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime())) return false;
 
-    // D?a y hora en zona horaria de Chile (evita diferencias en celulares con otra zona).
+    // Día y hora en zona horaria de Chile (evita diferencias en celulares con otra zona).
     const partes = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/Santiago',
       weekday: 'short',
@@ -1501,7 +1523,7 @@ export class TiendaAli {
       p_hasta: hasta.toISOString(),
     });
     if (error) {
-      // Mantiene el ?ltimo dato conocido; la RPC de reserva valida igual en servidor.
+      // Mantiene el último dato conocido; la RPC de reserva valida igual en servidor.
       console.warn('No se pudo cargar la agenda:', error.message);
       return;
     }
@@ -1806,14 +1828,14 @@ export class TiendaAli {
     motivo?: string;
   }): Promise<ResultadoOperacion<FechaBloqueada>> {
     if (!entrada.comienzaEn || !entrada.terminaEn) {
-      return { exito: false, mensaje: 'Indica el inicio y el t?rmino del bloqueo.' };
+      return { exito: false, mensaje: 'Indica el inicio y el término del bloqueo.' };
     }
     if (new Date(entrada.comienzaEn) >= new Date(entrada.terminaEn)) {
-      return { exito: false, mensaje: 'El inicio del bloqueo debe ser anterior al t?rmino.' };
+      return { exito: false, mensaje: 'El inicio del bloqueo debe ser anterior al término.' };
     }
 
     if (this.supabase.habilitado) {
-      if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesi?n como administradora.' };
+      if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora.' };
       const { data, error } = await this.supabase.client.rpc('guardar_bloqueo_admin', {
         p_comienza_en: new Date(entrada.comienzaEn).toISOString(),
         p_termina_en: new Date(entrada.terminaEn).toISOString(),
@@ -1839,14 +1861,14 @@ export class TiendaAli {
       creadoEn: new Date().toISOString(),
     };
     this.fechasBloqueadas.update((lista) => [bloqueo, ...lista]);
-    this.registrarLog('Fecha bloqueada', bloqueo.motivo ?? 'Bloqueo de agenda.', 'Administraci?n');
+    this.registrarLog('Fecha bloqueada', bloqueo.motivo ?? 'Bloqueo de agenda.', 'Administración');
     this.guardarEstado();
     return { exito: true, mensaje: 'Fecha bloqueada.', datos: bloqueo };
   }
 
   async eliminarFechaBloqueada(id: string): Promise<ResultadoOperacion> {
     if (this.supabase.habilitado) {
-      if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesi?n como administradora.' };
+      if (!this.adminAutenticado()) return { exito: false, mensaje: 'Inicia sesión como administradora.' };
       const { error } = await this.supabase.client.rpc('eliminar_bloqueo_admin', { p_id: id });
       if (error) return { exito: false, mensaje: error.message || 'No se pudo eliminar el bloqueo.' };
       await Promise.all([this.cargarAdminDesdeSupabase(), this.cargarAgenda()]);
@@ -2593,7 +2615,7 @@ export class TiendaAli {
           notasClienta: r['notas_clienta'] ? String(r['notas_clienta']) : undefined,
           creadoEn: String(r['creado_en'] ?? new Date().toISOString()),
         }));
-        // Reemplaza aunque venga vac?o: Supabase es la fuente oficial.
+        // Reemplaza aunque venga vacío: Supabase es la fuente oficial.
         this.reservas.set(reservasDb);
       }
 
@@ -2609,7 +2631,7 @@ export class TiendaAli {
         this.fechasBloqueadas.set(bloqueosDb);
       }
     } catch (e) {
-      console.warn('No se pudo cargar la administraci?n desde Supabase.', e);
+      console.warn('No se pudo cargar la administración desde Supabase.', e);
     }
   }
 
